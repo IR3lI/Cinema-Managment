@@ -41,9 +41,12 @@ public class Booking
     [Key]
     public int BookingId { get; set; }
 
-    [Required]
     [StringLength(450)]
-    public string UserId { get; set; } = string.Empty;
+    public string? UserId { get; set; }
+
+    [StringLength(450)]
+    [Display(Name = "Nhân viên bán vé")]
+    public string? SoldByStaffId { get; set; }
 
     [Required]
     public int ShowtimeId { get; set; }
@@ -55,7 +58,7 @@ public class Booking
     public string BookingCode { get; set; } = string.Empty;
 
     [Display(Name = "Thời gian đặt")]
-    public DateTime BookingTime { get; set; } = DateTime.Now;
+    public DateTime BookingTime { get; set; } = DateTime.UtcNow;
 
     [Column(TypeName = "decimal(15,0)")]
     [Display(Name = "Tiền vé")]
@@ -113,13 +116,14 @@ public class Booking
     public string? Notes { get; set; }
 
     [Display(Name = "Ngày tạo")]
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     [Display(Name = "Ngày cập nhật")]
     public DateTime? UpdatedAt { get; set; }
 
     // Navigation
     public ApplicationUser? User { get; set; }
+    public ApplicationUser? SoldByStaff { get; set; }
     public Showtime? Showtime { get; set; }
     public Voucher? Voucher { get; set; }
 

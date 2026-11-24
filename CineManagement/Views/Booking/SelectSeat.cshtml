@@ -52,16 +52,29 @@
     pointer-events: none;
 }
 
-/* ── 2D CSS Grid Matrix ──────────────────────────────────────── */
+/* ── 2D CSS Grid Matrix (60 FPS for up to 500 seats) ─────────── */
 .cinema-grid-container {
+    --seat-size: 38px;
+    --seat-gap: 7px;
     display: grid;
-    grid-template-rows: repeat(@Model.TotalRows, 38px);
-    grid-template-columns: repeat(@Model.TotalCols, 38px);
-    gap: 7px;
+    grid-template-rows: repeat(@Model.TotalRows, var(--seat-size));
+    grid-template-columns: repeat(@Model.TotalCols, var(--seat-size));
+    gap: var(--seat-gap);
     justify-content: center;
     margin: 0 auto;
     padding: 10px;
-    min-width: 750px;
+    width: max-content;
+    contain: layout style paint;
+}
+@@media (max-width: 768px) {
+    .cinema-grid-container {
+        --seat-size: 30px;
+        --seat-gap: 5px;
+        padding: 6px;
+    }
+    .seat-btn {
+        font-size: 0.55rem;
+    }
 }
 
 /* ── Seat Button Base ────────────────────────────────────────── */
@@ -76,9 +89,11 @@
     font-weight: 800;
     user-select: none;
     cursor: pointer;
-    transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform 0.12s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.12s ease, border-color 0.12s ease;
     position: relative;
     outline: none;
+    contain: layout style paint;
+    touch-action: manipulation;
 }
 .seat-btn::after {
     content: '';
@@ -89,7 +104,7 @@
     height: 3px;
     border-radius: 0 0 3px 3px;
     background: inherit;
-    filter: brightness(0.7);
+    opacity: 0.45;
 }
 
 /* ── Seat States ─────────────────────────────────────────────── */
@@ -110,8 +125,7 @@
 }
 
 .seat-btn.seat-available:hover {
-    transform: translateY(-3px) scale(1.06);
-    filter: brightness(1.25);
+    transform: translateY(-2px) scale(1.04);
     border-color: #10b981;
     box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
     z-index: 5;
@@ -222,7 +236,7 @@
 
             <!-- 2D CSS Grid Layout -->
             <div class="overflow-x-auto px-4 pb-8 pt-2">
-                <div class="cinema-grid-container" style="display: grid; grid-template-rows: repeat(@Model.TotalRows, 38px); grid-template-columns: repeat(@Model.TotalCols, 38px); gap: 7px; justify-content: center;">
+                <div class="cinema-grid-container" id="cinemaGridContainer" style="display: grid; grid-template-rows: repeat(@Model.TotalRows, var(--seat-size, 38px)); grid-template-columns: repeat(@Model.TotalCols, var(--seat-size, 38px)); gap: var(--seat-gap, 7px); justify-content: center;">
                     @foreach (var seat in Model.Seats)
                     {
                         string typeCss = seat.SeatType switch {
@@ -344,12 +358,6 @@
                     </div>
                 </div>
 
-                <!-- Orphan seat warning alert -->
-                <div id="orphanAlert" class="hidden p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs leading-relaxed">
-                    <i class="ph ph-warning-circle text-sm text-rose-400 mr-1 align-text-bottom"></i>
-                    <span id="orphanAlertText">Không được để trống 1 ghế lẻ loi. Vui lòng chọn ghế liền kề nhau.</span>
-                </div>
-
                 <!-- Action Button Form -->
                 <form asp-action="HoldSeats" method="post" id="holdSeatsForm">
                     <input type="hidden" name="showtimeId" value="@Model.Showtime.ShowtimeId" />
@@ -375,7 +383,22 @@
 <script>
     const showtimeId = @Model.Showtime.ShowtimeId;
     const ticketPrice = @Model.Showtime.TicketPrice;
+    const currentUserId = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? ""));
     const selectedSeats = new Map(); // seatId -> { id, code, price, type, gridRow, gridCol, colSpan }
+    const seatButtonMap = new Map(); // O(1) lookup: seatId -> DOM button
+    const gridContainer = document.getElementById('cinemaGridContainer');
+
+    if (gridContainer) {
+        gridContainer.querySelectorAll('.seat-btn').forEach(btn => {
+            seatButtonMap.set(parseInt(btn.dataset.seatId), btn);
+        });
+    }
+
+    function normalizeSeatStatus(raw) {
+        if (raw === 2 || raw === 'Reserved' || raw === 'Booked') return 2;
+        if (raw === 1 || raw === 'Held') return 1;
+        return 0;
+    }
 
     // ── SignalR Real-time Connection ─────────────────────────────────
     const connection = new signalR.HubConnectionBuilder()
@@ -386,38 +409,53 @@
     connection.on("SeatStatusChanged", function (data) {
         if (data.showtimeId !== showtimeId) return;
 
-        const btn = document.querySelector(`.seat-btn[data-seat-id='${data.seatId}']`);
+        const btn = seatButtonMap.get(data.seatId);
         if (!btn) return;
 
-        console.log(`[Realtime SignalR] Seat ${data.seatCode} status changed to ${data.status}`);
+        const statusCode = normalizeSeatStatus(data.statusCode ?? data.status);
+        const heldByMe = statusCode === 1 && data.heldByUserId && data.heldByUserId === currentUserId;
 
-        if (data.status === 2) { // Reserved (Đã bán)
+        if (statusCode === 2) { // Reserved (Đã bán)
             if (selectedSeats.has(data.seatId)) {
                 selectedSeats.delete(data.seatId);
                 btn.classList.remove('seat-selected');
                 updateSummaryUI();
                 showToast(`Ghế ${data.seatCode} bạn đang chọn vừa được thanh toán thành công bởi khách khác!`);
             }
-            btn.classList.remove('seat-available', 'seat-held', 'seat-selected');
-            btn.classList.add('seat-sold');
+            btn.classList.remove('seat-available', 'seat-held-me', 'seat-held-other', 'seat-selected');
+            btn.classList.add('seat-booked');
             btn.dataset.clickable = 'false';
             btn.setAttribute('title', `Ghế ${data.seatCode} - Đã bán`);
-        } else if (data.status === 1) { // Held (Đang giữ)
-            if (!selectedSeats.has(data.seatId)) {
-                btn.classList.remove('seat-available');
-                btn.classList.add('seat-held');
+        } else if (statusCode === 1) { // Held (Đang giữ)
+            if (heldByMe) {
+                btn.classList.remove('seat-available', 'seat-held-other', 'seat-booked');
+                btn.classList.add('seat-held-me');
+                btn.dataset.clickable = 'true';
+                btn.setAttribute('title', `Ghế ${data.seatCode} - Đang được bạn giữ chỗ`);
+            } else {
+                if (selectedSeats.has(data.seatId)) {
+                    selectedSeats.delete(data.seatId);
+                    btn.classList.remove('seat-selected');
+                    updateSummaryUI();
+                }
+                btn.classList.remove('seat-available', 'seat-held-me', 'seat-booked');
+                btn.classList.add('seat-held-other');
                 btn.dataset.clickable = 'false';
                 btn.setAttribute('title', `Ghế ${data.seatCode} - Đang được người khác giữ chỗ`);
                 showToast(`Ghế ${data.seatCode} vừa có người giữ chỗ.`);
             }
-        } else if (data.status === 0) { // Available (Trống trở lại)
+        } else { // Available (Trống trở lại)
             if (!selectedSeats.has(data.seatId)) {
-                btn.classList.remove('seat-held', 'seat-sold');
+                btn.classList.remove('seat-held-me', 'seat-held-other', 'seat-booked');
                 btn.classList.add('seat-available');
                 btn.dataset.clickable = 'true';
                 btn.setAttribute('title', `Ghế ${data.seatCode} - Còn trống`);
             }
         }
+    });
+
+    connection.onreconnected(() => {
+        connection.invoke("JoinShowtimeGroup", showtimeId).catch(console.error);
     });
 
     connection.start().then(() => {
@@ -436,10 +474,12 @@
         }, 4000);
     }
 
-    // Click chọn ghế
-    document.querySelectorAll('.seat-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            if (btn.dataset.clickable !== 'true') return;
+    // Click chọn ghế (Single delegated listener for 60 FPS even with 500 seats)
+    if (gridContainer) {
+        gridContainer.addEventListener('click', (e) => {
+            const btn = e.target.closest('.seat-btn');
+            if (!btn || btn.dataset.clickable !== 'true') return;
+
             const id = parseInt(btn.dataset.seatId);
             const code = btn.dataset.seatCode;
             const price = parseFloat(btn.dataset.price);
@@ -452,8 +492,8 @@
                 selectedSeats.delete(id);
                 btn.classList.remove('seat-selected');
             } else {
-                if (selectedSeats.size >= 10) {
-                    alert('Bạn chỉ có thể chọn tối đa 10 ghế trong một đơn đặt!');
+                if (selectedSeats.size >= 8) {
+                    alert('Bạn chỉ có thể chọn tối đa 8 ghế trong một đơn đặt!');
                     return;
                 }
                 selectedSeats.set(id, { id, code, price, type, gridRow, gridCol, colSpan });
@@ -462,7 +502,7 @@
 
             updateSummaryUI();
         });
-    });
+    }
 
     function updateSummaryUI() {
         const count = selectedSeats.size;
@@ -472,9 +512,7 @@
         const hiddenInputsEl = document.getElementById('hiddenSeatInputs');
         const btnContinue = document.getElementById('btnContinue');
         const btnText = document.getElementById('btnContinueText');
-        const orphanAlert = document.getElementById('orphanAlert');
 
-        orphanAlert.classList.add('hidden');
         countEl.textContent = count;
 
         let total = 0;
@@ -511,86 +549,6 @@
         btnContinue.disabled = false;
         btnContinue.classList.add('btn-hold-active');
         btnText.textContent = `Giữ ${count} ghế & Chọn Bắp nước`;
-    }
-
-    // ── Orphan Seat Validation (Không để trống 1 ghế đơn độc) ─────────
-    document.getElementById('holdSeatsForm').addEventListener('submit', function (e) {
-        const orphanIssue = checkOrphanSeat();
-        if (orphanIssue) {
-            e.preventDefault();
-            const orphanAlert = document.getElementById('orphanAlert');
-            const alertText = document.getElementById('orphanAlertText');
-            alertText.textContent = orphanIssue;
-            orphanAlert.classList.remove('hidden');
-            orphanAlert.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-    });
-
-    function checkOrphanSeat() {
-        if (selectedSeats.size === 0) return null;
-
-        // Tập hợp tất cả các ghế theo hàng
-        const allSeatButtons = Array.from(document.querySelectorAll('.seat-btn'));
-        const seatsByRow = new Map();
-
-        allSeatButtons.forEach(btn => {
-            const row = parseInt(btn.dataset.gridRow);
-            const col = parseInt(btn.dataset.gridCol);
-            const id = parseInt(btn.dataset.seatId);
-            const code = btn.dataset.seatCode;
-            const isClickable = btn.dataset.clickable === 'true';
-            const isSelected = selectedSeats.has(id);
-            const isSoldOrHeld = !isClickable && !isSelected;
-
-            if (!seatsByRow.has(row)) seatsByRow.set(row, []);
-            seatsByRow.get(row).push({ id, code, row, col, isSelected, isSoldOrHeld });
-        });
-
-        // Kiểm tra trên từng hàng (phân tách theo hành lang cột 4 và 13)
-        for (const [row, seats] of seatsByRow.entries()) {
-            seats.sort((a, b) => a.col - b.col);
-
-            // Tách các cụm ghế ngăn cách bởi khoảng trống hành lang (gap > 1)
-            const clusters = [];
-            let currentCluster = [];
-
-            for (let i = 0; i < seats.length; i++) {
-                if (currentCluster.length === 0) {
-                    currentCluster.push(seats[i]);
-                } else {
-                    const prev = currentCluster[currentCluster.length - 1];
-                    if (seats[i].col === prev.col + 1) {
-                        currentCluster.push(seats[i]);
-                    } else {
-                        clusters.push(currentCluster);
-                        currentCluster = [seats[i]];
-                    }
-                }
-            }
-            if (currentCluster.length > 0) clusters.push(currentCluster);
-
-            // Kiểm tra trong từng cụm
-            for (const cluster of clusters) {
-                const hasSelectedInCluster = cluster.some(s => s.isSelected);
-                if (!hasSelectedInCluster) continue;
-
-                const n = cluster.length;
-                for (let i = 0; i < n; i++) {
-                    const current = cluster[i];
-                    // Nếu ghế này còn trống (chưa bán, không được chọn)
-                    if (!current.isSelected && !current.isSoldOrHeld) {
-                        const leftTaken = (i === 0) || (cluster[i - 1].isSelected || cluster[i - 1].isSoldOrHeld);
-                        const rightTaken = (i === n - 1) || (cluster[i + 1].isSelected || cluster[i + 1].isSoldOrHeld);
-
-                        // Ghế lẻ loi đơn độc: Cả 2 bên đều bị chiếm / giáp tường
-                        if (leftTaken && rightTaken) {
-                            return `Bạn đang để trống 1 ghế lẻ (${current.code})! Vui lòng chọn ghế liền kề nhau để tối ưu chỗ ngồi.`;
-                        }
-                    }
-                }
-            }
-        }
-        return null;
     }
 
     // ── Countdown Timer ──────────────────────────────────────────────

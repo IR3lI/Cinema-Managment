@@ -50,12 +50,12 @@
                 <div class="d-flex align-items-center gap-2">
                     <div class="input-group input-group-sm" style="width: 120px;">
                         <span class="input-group-text bg-light text-muted">Hàng</span>
-                        <input type="number" id="inputTotalRows" class="form-control text-center fw-bold" value="@Model.TotalRows" min="3" max="25" />
+                        <input type="number" id="inputTotalRows" class="form-control text-center fw-bold" value="@Model.TotalRows" min="3" max="30" />
                     </div>
                     <span class="text-muted fw-bold">&times;</span>
                     <div class="input-group input-group-sm" style="width: 120px;">
                         <span class="input-group-text bg-light text-muted">Cột</span>
-                        <input type="number" id="inputTotalCols" class="form-control text-center fw-bold" value="@Model.TotalCols" min="4" max="30" />
+                        <input type="number" id="inputTotalCols" class="form-control text-center fw-bold" value="@Model.TotalCols" min="4" max="40" />
                     </div>
                     <button type="button" class="btn btn-primary btn-sm px-2.5 fw-semibold" onclick="applyCustomGridSize()">
                         Đổi lưới
@@ -138,6 +138,63 @@
         </div>
     </div>
 </div>
+
+@section Styles {
+<style>
+    .lb-grid-workspace {
+        --lb-cell-size: 38px;
+        --lb-cell-gap: 6px;
+        contain: layout style;
+    }
+    .lb-row-grid {
+        display: grid;
+        gap: var(--lb-cell-gap);
+        contain: layout style;
+    }
+    .seat-cell {
+        height: var(--lb-cell-size);
+        border-radius: 6px;
+        border: 1.5px solid;
+        font-weight: bold;
+        font-size: 9px;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        transition: transform 0.12s ease, background-color 0.12s ease;
+        contain: layout style paint;
+        touch-action: manipulation;
+    }
+    .seat-cell[data-colspan="2"] {
+        font-size: 10px;
+    }
+    .empty-cell {
+        width: var(--lb-cell-size);
+        height: var(--lb-cell-size);
+        border-radius: 5px;
+        border: 1px dashed rgba(255, 255, 255, 0.12);
+        background: transparent;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        contain: layout style paint;
+        touch-action: manipulation;
+    }
+    .empty-cell.aisle-corridor {
+        border: 1.5px dashed rgba(239, 68, 68, 0.45);
+        background: rgba(239, 68, 68, 0.08);
+        cursor: not-allowed;
+    }
+    @@media (max-width: 768px) {
+        .lb-grid-workspace {
+            --lb-cell-size: 30px;
+            --lb-cell-gap: 4px;
+        }
+    }
+</style>
+}
 
 @section Scripts {
 <script>
@@ -299,7 +356,8 @@
     // ══════════════════════════════════════════════════════════════════════════
     function renderGrid() {
         const container = document.getElementById('gridWorkspace');
-        container.innerHTML = '';
+        container.classList.add('lb-grid-workspace');
+        const frag = document.createDocumentFragment();
 
         document.getElementById('statDims').textContent = `${totalRows} × ${totalCols}`;
 
@@ -309,17 +367,16 @@
         colHeaderWrapper.style.paddingLeft = '80px'; // Offset for row labels
 
         const colHeaderGrid = document.createElement('div');
-        colHeaderGrid.style.display = 'grid';
-        colHeaderGrid.style.gridTemplateColumns = `repeat(${totalCols}, 38px)`;
-        colHeaderGrid.style.gap = '6px';
+        colHeaderGrid.className = 'lb-row-grid';
+        colHeaderGrid.style.gridTemplateColumns = `repeat(${totalCols}, var(--lb-cell-size))`;
 
         for (let c = 1; c <= totalCols; c++) {
             const isAisle = verticalAisles.has(c);
             const colHeader = document.createElement('div');
-            colHeader.className = `text-center rounded-2 p-1 ${isAisle ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-slate-800 text-white-50'}`;
+            colHeader.className = `lb-col-toggle text-center rounded-2 p-1 ${isAisle ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-slate-800 text-white-50'}`;
             colHeader.style.cursor = 'pointer';
+            colHeader.dataset.colAisle = c;
             colHeader.title = isAisle ? `Cột ${c}: Đang là Hành lang (Click để phục hồi)` : `Click để biến Cột ${c} thành Hành lang`;
-            colHeader.onclick = () => toggleVerticalAisle(c);
             colHeader.innerHTML = `
                 <div style="font-size: 10px; font-weight: bold;">${c}</div>
                 <div style="font-size: 9px;">${isAisle ? '🚶' : '↓'}</div>
@@ -327,7 +384,7 @@
             colHeaderGrid.appendChild(colHeader);
         }
         colHeaderWrapper.appendChild(colHeaderGrid);
-        container.appendChild(colHeaderWrapper);
+        frag.appendChild(colHeaderWrapper);
 
         // 2. Main Matrix Body (Rows)
         for (let r = 1; r <= totalRows; r++) {
@@ -374,9 +431,8 @@
 
             // Row Seat Grid Cells
             const rowGrid = document.createElement('div');
-            rowGrid.style.display = 'grid';
-            rowGrid.style.gridTemplateColumns = `repeat(${totalCols}, 38px)`;
-            rowGrid.style.gap = '6px';
+            rowGrid.className = 'lb-row-grid';
+            rowGrid.style.gridTemplateColumns = `repeat(${totalCols}, var(--lb-cell-size))`;
 
             for (let c = 1; c <= totalCols; c++) {
                 const key = `${r}_${c}`;
@@ -394,22 +450,12 @@
                     const btn = document.createElement('button');
                     btn.type = 'button';
                     btn.className = 'seat-cell';
+                    btn.dataset.r = r;
+                    btn.dataset.c = c;
+                    btn.dataset.colspan = s.colSpan;
                     btn.style.gridColumn = `${c} / span ${s.colSpan}`;
-                    btn.style.height = '38px';
-                    btn.style.borderRadius = '6px';
-                    btn.style.border = '1.5px solid';
-                    btn.style.fontWeight = 'bold';
-                    btn.style.fontSize = s.colSpan > 1 ? '10px' : '9px';
-                    btn.style.cursor = 'pointer';
-                    btn.style.display = 'flex';
-                    btn.style.flexDirection = 'column';
-                    btn.style.alignItems = 'center';
-                    btn.style.justifyContent = 'center';
-                    btn.style.transition = 'all 0.15s ease';
 
                     applySeatCellStyle(btn, s);
-
-                    btn.onclick = () => onCellClick(r, c);
                     rowGrid.appendChild(btn);
 
                     // Skip the column that this couple seat spans
@@ -422,15 +468,8 @@
                     const isAisle = isVertAisle || isAisleRow;
                     const emptyCell = document.createElement('div');
                     emptyCell.className = `empty-cell ${isAisle ? 'aisle-corridor' : ''}`;
-                    emptyCell.style.width = '38px';
-                    emptyCell.style.height = '38px';
-                    emptyCell.style.borderRadius = '5px';
-                    emptyCell.style.border = isAisle ? '1.5px dashed rgba(239, 68, 68, 0.45)' : '1px dashed rgba(255, 255, 255, 0.12)';
-                    emptyCell.style.background = isAisle ? 'rgba(239, 68, 68, 0.08)' : 'transparent';
-                    emptyCell.style.cursor = isAisle ? 'not-allowed' : 'pointer';
-                    emptyCell.style.display = 'flex';
-                    emptyCell.style.alignItems = 'center';
-                    emptyCell.style.justifyContent = 'center';
+                    emptyCell.dataset.r = r;
+                    emptyCell.dataset.c = c;
 
                     if (isAisle) {
                         const aisleDesc = (isVertAisle && isAisleRow) ? 'Giao điểm hành lang' : (isVertAisle ? `Hành lang dọc Cột ${c}` : `Hành lang ngang Hàng ${r}`);
@@ -440,17 +479,30 @@
                         emptyCell.title = `Ô (${r}, ${c}): Trống (Click để đặt ghế)`;
                     }
 
-                    emptyCell.onclick = () => onCellClick(r, c);
                     rowGrid.appendChild(emptyCell);
                 }
             }
 
             rowWrapper.appendChild(rowGrid);
-            container.appendChild(rowWrapper);
+            frag.appendChild(rowWrapper);
         }
 
+        container.replaceChildren(frag);
         updateStats();
     }
+
+    // Single delegated click listener for 60 FPS up to 500+ cells
+    document.getElementById('gridWorkspace').addEventListener('click', (e) => {
+        const colToggle = e.target.closest('.lb-col-toggle');
+        if (colToggle) {
+            toggleVerticalAisle(parseInt(colToggle.dataset.colAisle));
+            return;
+        }
+        const cell = e.target.closest('.seat-cell, .empty-cell');
+        if (cell) {
+            onCellClick(parseInt(cell.dataset.r), parseInt(cell.dataset.c));
+        }
+    });
 
     function applySeatCellStyle(btn, s) {
         // Kiểm tra nếu ghế này đang vi phạm nằm trên hành lang

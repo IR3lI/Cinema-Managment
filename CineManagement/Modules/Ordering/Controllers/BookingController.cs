@@ -20,7 +20,8 @@ public class BookingController : Controller
     private readonly IPaymentService _paymentService;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ILogger<BookingController> _logger;
-    private const int HoldMinutes = 10;
+    private const int HoldMinutes = 5;
+    private const int MaxSeatsPerOrder = 8;
 
     public BookingController(
         ApplicationDbContext context,
@@ -44,6 +45,7 @@ public class BookingController : Controller
     public async Task<IActionResult> SelectSeat(int showtimeId)
     {
         var showtime = await _context.Showtimes
+            .AsNoTracking()
             .Include(s => s.Movie)
             .Include(s => s.Room)
             .FirstOrDefaultAsync(s => s.ShowtimeId == showtimeId && s.Status == ShowtimeStatus.Available);
@@ -54,7 +56,7 @@ public class BookingController : Controller
         var seatMapDto = await _bookingService.GetSeatMapAsync(showtimeId, userId);
 
         var myPendingBooking = await _context.Bookings
-            .Include(b => b.Tickets)
+            .AsNoTracking()
             .FirstOrDefaultAsync(b => b.ShowtimeId == showtimeId
                                    && b.UserId == userId
                                    && b.Status == BookingStatus.Pending);
@@ -109,133 +111,142 @@ public class BookingController : Controller
     [Authorize]
     public async Task<IActionResult> HoldSeats(int showtimeId, int[] selectedSeatIds)
     {
-        if (selectedSeatIds.Length == 0)
+        var distinctSeatIds = (selectedSeatIds ?? Array.Empty<int>()).Distinct().ToList();
+        if (distinctSeatIds.Count == 0)
         {
             TempData["Error"] = "Vui lòng chọn ít nhất một ghế.";
             return RedirectToAction(nameof(SelectSeat), new { showtimeId });
         }
 
+        if (distinctSeatIds.Count > MaxSeatsPerOrder)
+        {
+            TempData["Error"] = $"Bạn chỉ có thể chọn tối đa {MaxSeatsPerOrder} ghế trong một đơn đặt.";
+            return RedirectToAction(nameof(SelectSeat), new { showtimeId });
+        }
+
         var showtime = await _context.Showtimes
-            .Include(s => s.Room)
+            .AsNoTracking()
             .FirstOrDefaultAsync(s => s.ShowtimeId == showtimeId);
 
         if (showtime == null) return NotFound();
 
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-        var now = DateTime.UtcNow;
-        var holdUntil = now.AddMinutes(HoldMinutes);
 
-        // Hủy booking Pending cũ nếu có và giải phóng ghế của booking đó
-        var oldBooking = await _context.Bookings
-            .Include(b => b.Tickets)
-            .FirstOrDefaultAsync(b => b.ShowtimeId == showtimeId
-                                   && b.UserId == userId
-                                   && b.Status == BookingStatus.Pending);
-
-        if (oldBooking != null)
+        // Giữ ghế qua BookingService (Serializable + [ConcurrencyCheck] Version + phát SignalR realtime)
+        var holdResult = await _bookingService.HoldSeatAsync(userId, new HoldSeatRequestDto
         {
-            oldBooking.Status = BookingStatus.Cancelled;
-            var oldShowtimeSeats = await _context.ShowtimeSeats
-                .Where(ss => ss.ShowtimeId == showtimeId && ss.HeldByUserId == userId && ss.Status == ShowtimeSeatStatus.Held)
+            ShowtimeId = showtimeId,
+            SeatIds = distinctSeatIds,
+            HoldMinutes = HoldMinutes
+        });
+
+        if (!holdResult.Success)
+        {
+            TempData["Error"] = holdResult.Message ?? "Một số ghế bạn chọn đã có người giữ hoặc đã đặt. Vui lòng chọn lại.";
+            return RedirectToAction(nameof(SelectSeat), new { showtimeId });
+        }
+
+        var now = DateTime.UtcNow;
+
+        using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        try
+        {
+            // Hủy booking Pending cũ nếu có của user tại suất này
+            var oldBookings = await _context.Bookings
+                .Include(b => b.Tickets)
+                .Where(b => b.ShowtimeId == showtimeId
+                         && b.UserId == userId
+                         && b.Status == BookingStatus.Pending)
                 .ToListAsync();
 
-            foreach (var ss in oldShowtimeSeats)
+            foreach (var oldBooking in oldBookings)
             {
-                ss.Status = ShowtimeSeatStatus.Available;
-                ss.HeldByUserId = null;
-                ss.HoldExpiresAt = null;
-                ss.Version++;
-                ss.UpdatedAt = now;
+                oldBooking.Status = BookingStatus.Cancelled;
+                oldBooking.UpdatedAt = now;
+                foreach (var oldTicket in oldBooking.Tickets)
+                {
+                    oldTicket.Status = TicketStatus.Cancelled;
+                    oldTicket.ShowtimeSeatId = null;
+                    oldTicket.UpdatedAt = now;
+                }
             }
-        }
 
-        // Kiểm tra ghế khả dụng trên ShowtimeSeats
-        var stSeats = await _context.ShowtimeSeats
-            .Include(ss => ss.Seat)
-                .ThenInclude(s => s!.SeatType)
-            .Where(ss => ss.ShowtimeId == showtimeId && selectedSeatIds.Contains(ss.SeatId))
-            .ToListAsync();
+            var stSeats = await _context.ShowtimeSeats
+                .Include(ss => ss.Seat)
+                    .ThenInclude(s => s!.SeatType)
+                .Where(ss => ss.ShowtimeId == showtimeId && distinctSeatIds.Contains(ss.SeatId))
+                .ToListAsync();
 
-        if (stSeats.Count != selectedSeatIds.Length)
-        {
-            TempData["Error"] = "Một số ghế không tồn tại. Vui lòng chọn lại.";
-            return RedirectToAction(nameof(SelectSeat), new { showtimeId });
-        }
-
-        var conflicts = stSeats
-            .Where(ss => ss.Status == ShowtimeSeatStatus.Reserved
-                      || (ss.Status == ShowtimeSeatStatus.Held && ss.HeldByUserId != userId && ss.HoldExpiresAt > now))
-            .ToList();
-
-        if (conflicts.Count > 0)
-        {
-            TempData["Error"] = "Một số ghế bạn chọn đã có người giữ hoặc đã đặt. Vui lòng chọn lại.";
-            return RedirectToAction(nameof(SelectSeat), new { showtimeId });
-        }
-
-        // Cập nhật trạng thái ShowtimeSeats sang Held (tăng Version)
-        foreach (var ss in stSeats)
-        {
-            ss.Status = ShowtimeSeatStatus.Held;
-            ss.HeldByUserId = userId;
-            ss.HoldExpiresAt = holdUntil;
-            ss.Version++;
-            ss.UpdatedAt = now;
-        }
-
-        // Giải phóng liên kết ShowtimeSeatId khỏi các vé cũ chưa hoàn tất/đã hủy (nếu có)
-        var targetStSeatIds = stSeats.Select(s => s.ShowtimeSeatId).ToList();
-        var staleTickets = await _context.Tickets
-            .Where(t => t.ShowtimeSeatId.HasValue && targetStSeatIds.Contains(t.ShowtimeSeatId.Value) && t.Status != TicketStatus.Issued && t.Status != TicketStatus.CheckedIn)
-            .ToListAsync();
-        foreach (var st in staleTickets)
-        {
-            st.ShowtimeSeatId = null;
-        }
-
-        // Tạo đơn đặt vé Pending
-        var booking = new Booking
-        {
-            UserId = userId,
-            ShowtimeId = showtimeId,
-            BookingTime = DateTime.Now,
-            Status = BookingStatus.Pending,
-            PaymentStatus = PaymentStatus.Unpaid,
-            BookingCode = GenerateBookingCode()
-        };
-        _context.Bookings.Add(booking);
-        await _context.SaveChangesAsync();
-
-        // Tạo danh sách Tickets gắn với ShowtimeSeatId (Status = Held)
-        decimal ticketTotal = 0;
-        foreach (var ss in stSeats)
-        {
-            var seat = ss.Seat!;
-            var surcharge = seat.SeatType?.Surcharge ?? 0m;
-            var price = showtime.TicketPrice + surcharge;
-            ticketTotal += price;
-
-            _context.Tickets.Add(new Ticket
+            if (stSeats.Count != distinctSeatIds.Count || stSeats.Any(ss => ss.Status != ShowtimeSeatStatus.Held || ss.HeldByUserId != userId))
             {
-                BookingId = booking.BookingId,
+                await transaction.RollbackAsync();
+                TempData["Error"] = "Trạng thái ghế vừa thay đổi. Vui lòng chọn lại.";
+                return RedirectToAction(nameof(SelectSeat), new { showtimeId });
+            }
+
+            // Giải phóng liên kết ShowtimeSeatId khỏi các vé cũ chưa hoàn tất/đã hủy (nếu có)
+            var targetStSeatIds = stSeats.Select(s => s.ShowtimeSeatId).ToList();
+            var staleTickets = await _context.Tickets
+                .Where(t => t.ShowtimeSeatId.HasValue && targetStSeatIds.Contains(t.ShowtimeSeatId.Value) && t.Status != TicketStatus.Issued && t.Status != TicketStatus.CheckedIn)
+                .ToListAsync();
+            foreach (var st in staleTickets)
+            {
+                st.ShowtimeSeatId = null;
+            }
+
+            // Tạo đơn đặt vé Pending
+            var booking = new Booking
+            {
+                UserId = userId,
                 ShowtimeId = showtimeId,
-                SeatId = seat.SeatId,
-                ShowtimeSeatId = ss.ShowtimeSeatId,
-                TicketCode = "TK" + DateTime.UtcNow.ToString("yyMMdd") + Random.Shared.Next(10000, 99999),
-                SeatCode = $"{seat.RowLabel}{seat.SeatNumber}",
-                UnitPrice = price,
-                Status = TicketStatus.Held,
-                CreatedAt = DateTime.Now
-            });
+                BookingTime = now,
+                Status = BookingStatus.Pending,
+                PaymentStatus = PaymentStatus.Unpaid,
+                BookingCode = GenerateBookingCode(),
+                CreatedAt = now
+            };
+            _context.Bookings.Add(booking);
+            await _context.SaveChangesAsync();
+
+            // Tạo danh sách Tickets gắn với ShowtimeSeatId (Status = Held)
+            decimal ticketTotal = 0;
+            foreach (var ss in stSeats)
+            {
+                var seat = ss.Seat!;
+                var surcharge = seat.SeatType?.Surcharge ?? 0m;
+                var price = showtime.TicketPrice + surcharge;
+                ticketTotal += price;
+
+                _context.Tickets.Add(new Ticket
+                {
+                    BookingId = booking.BookingId,
+                    ShowtimeId = showtimeId,
+                    SeatId = seat.SeatId,
+                    ShowtimeSeatId = ss.ShowtimeSeatId,
+                    TicketCode = "TK" + DateTime.UtcNow.ToString("yyMMdd") + Random.Shared.Next(10000, 99999),
+                    SeatCode = $"{seat.RowLabel}{seat.SeatNumber}",
+                    UnitPrice = price,
+                    Status = TicketStatus.Held,
+                    CreatedAt = now
+                });
+            }
+
+            booking.TicketAmount = ticketTotal;
+            booking.TotalAmount = ticketTotal;
+            booking.FinalAmount = ticketTotal;
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            TempData["Success"] = $"Đã giữ {distinctSeatIds.Count} ghế trong {HoldMinutes} phút.";
+            return RedirectToAction(nameof(AddFnB), new { bookingId = booking.BookingId });
         }
-
-        booking.TicketAmount = ticketTotal;
-        booking.TotalAmount = ticketTotal;
-        booking.FinalAmount = ticketTotal;
-        await _context.SaveChangesAsync();
-
-        TempData["Success"] = $"Đã giữ {selectedSeatIds.Length} ghế trong {HoldMinutes} phút.";
-        return RedirectToAction(nameof(AddFnB), new { bookingId = booking.BookingId });
+        catch (Exception ex)
+        {
+            await transaction.RollbackAsync();
+            _logger.LogError(ex, "Lỗi tạo đơn giữ ghế cho suất chiếu {ShowtimeId}", showtimeId);
+            TempData["Error"] = "Không thể giữ ghế lúc này. Vui lòng thử lại.";
+            return RedirectToAction(nameof(SelectSeat), new { showtimeId });
+        }
     }
 
     // ── SCRUM-16: Add F&B ─────────────────────────────────────────────────────
@@ -486,22 +497,12 @@ public class BookingController : Controller
             await _context.SaveChangesAsync();
         }
 
-        // Xác nhận thanh toán qua PaymentService (chuyển ShowtimeSeats sang Reserved, Tickets sang Issued, gửi Email)
+        // Xác nhận thanh toán qua PaymentService (cập nhật ShowtimeSeats, Tickets, Voucher và OutboxMessage trong cùng transaction)
         var confirmed = await _paymentService.ConfirmPaymentAsync(payment.PaymentId, payment.TransactionCode);
         if (!confirmed)
         {
             TempData["Error"] = "Không thể hoàn tất thanh toán. Vui lòng thử lại.";
             return RedirectToAction(nameof(Checkout), new { bookingId });
-        }
-
-        if (booking.VoucherId.HasValue)
-        {
-            var voucher = await _context.Vouchers.FindAsync(booking.VoucherId.Value);
-            if (voucher != null)
-            {
-                voucher.UsedCount++;
-                await _context.SaveChangesAsync();
-            }
         }
 
         TempData["Success"] = "Đặt vé & thanh toán thành công! Vé điện tử đã được tự động gửi tới Gmail của bạn.";
@@ -524,6 +525,8 @@ public class BookingController : Controller
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
         var booking = await _context.Bookings
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(b => b.Showtime).ThenInclude(s => s!.Movie)
             .Include(b => b.Showtime).ThenInclude(s => s!.Room)
             .Include(b => b.Tickets).ThenInclude(t => t.Seat)
@@ -575,6 +578,8 @@ public class BookingController : Controller
     {
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
         var bookings = await _context.Bookings
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(b => b.Showtime).ThenInclude(s => s!.Movie)
             .Include(b => b.Showtime).ThenInclude(s => s!.Room)
             .Include(b => b.Tickets).ThenInclude(t => t.Seat)

@@ -21,16 +21,16 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: cinemanagement-app:latest
+    image: ${APP_IMAGE:-ghcr.io/ir3li/cinemanagement}:${IMAGE_TAG:-product}
     container_name: cinemanagement-app
     restart: unless-stopped
     volumes:
       - ./wwwroot/uploads:/app/wwwroot/uploads
     environment:
-      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Production}
       - ASPNETCORE_URLS=http://+:8080
       - DOTNET_RUNNING_IN_CONTAINER=true
-      - ConnectionStrings__DefaultConnection=Server=mariadb;Port=3306;Database=cinemanagement_db;User=cinema_user;Password=cinema_secure_pass_2026;
+      - ConnectionStrings__DefaultConnection=Server=mariadb;Port=3306;Database=cinemanagement_db;User=cinema_user;Password=cinema_secure_pass_2026;Pooling=true;MinimumPoolSize=10;MaximumPoolSize=200;
       - Storage__Provider=CloudflareR2
       - Storage__ServiceUrl=${CLOUDFLARE_R2_URL:-http://minio:9000}
       - Storage__BucketName=${CLOUDFLARE_R2_BUCKET:-cinemanagement-media}
@@ -49,6 +49,7 @@ services:
     image: mariadb:10.11
     container_name: cinemanagement-mariadb
     restart: unless-stopped
+    command: ["--max-connections=500", "--innodb-buffer-pool-size=512M", "--innodb-log-file-size=128M", "--innodb-flush-log-at-trx-commit=1"]
     environment:
       - MYSQL_ROOT_PASSWORD=root_secure_pass_2026
       - MYSQL_DATABASE=cinemanagement_db

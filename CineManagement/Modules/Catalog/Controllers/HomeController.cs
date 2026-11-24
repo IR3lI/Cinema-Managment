@@ -21,6 +21,7 @@ public class HomeController : Controller
     public async Task<IActionResult> Index(string? search, int? genreId, MovieStatus? status)
     {
         var query = _context.Movies
+            .AsNoTracking()
             .Include(m => m.Genre)
             .Where(m => m.IsActive)
             .AsQueryable();
@@ -41,7 +42,7 @@ public class HomeController : Controller
         if (status.HasValue)
             query = query.Where(m => m.Status == status);
 
-        var genres = await _context.Genres.OrderBy(g => g.Name).ToListAsync();
+        var genres = await _context.Genres.AsNoTracking().OrderBy(g => g.Name).ToListAsync();
 
         var vm = new MovieIndexViewModel
         {
@@ -59,6 +60,7 @@ public class HomeController : Controller
     public async Task<IActionResult> MovieDetail(int id)
     {
         var movie = await _context.Movies
+            .AsNoTracking()
             .Include(m => m.Genre)
             .FirstOrDefaultAsync(m => m.MovieId == id && m.IsActive);
 
@@ -66,6 +68,7 @@ public class HomeController : Controller
 
         // Load upcoming showtimes (today onwards), grouped by date
         var showtimes = await _context.Showtimes
+            .AsNoTracking()
             .Include(s => s.Room)
             .Where(s => s.MovieId == id
                      && s.StartTime >= DateTime.Now
@@ -82,6 +85,7 @@ public class HomeController : Controller
 
         // ── Reviews & Ratings ──
         var reviews = await _context.Reviews
+            .AsNoTracking()
             .Include(r => r.User)
             .Where(r => r.MovieId == id && r.Status == ReviewStatus.Published)
             .OrderByDescending(r => r.CreatedAt)
@@ -94,6 +98,7 @@ public class HomeController : Controller
         if (!string.IsNullOrEmpty(currentUserId))
         {
             myReview = await _context.Reviews
+                .AsNoTracking()
                 .FirstOrDefaultAsync(r => r.MovieId == id && r.UserId == currentUserId);
 
             hasVerifiedTicket = await _context.Tickets.AnyAsync(t =>
@@ -107,12 +112,14 @@ public class HomeController : Controller
         // Identify which reviewers have verified tickets
         var reviewerUserIds = reviews.Select(r => r.UserId).Distinct().ToList();
         var verifiedReviewerIds = await _context.Tickets
+            .AsNoTracking()
             .Where(t => t.Showtime != null
                      && t.Showtime.MovieId == id
                      && t.Booking != null
+                     && t.Booking.UserId != null
                      && reviewerUserIds.Contains(t.Booking.UserId)
                      && t.Booking.Status == BookingStatus.Confirmed)
-            .Select(t => t.Booking!.UserId)
+            .Select(t => t.Booking!.UserId!)
             .Distinct()
             .ToListAsync();
 

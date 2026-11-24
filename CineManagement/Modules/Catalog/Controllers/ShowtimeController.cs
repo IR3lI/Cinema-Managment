@@ -22,6 +22,7 @@ public class ShowtimeController : Controller
     public async Task<IActionResult> Index(int? movieId, int? roomId, DateTime? date)
     {
         var query = _context.Showtimes
+            .AsNoTracking()
             .Include(s => s.Movie)
             .Include(s => s.Room)
             .AsQueryable();
@@ -35,8 +36,8 @@ public class ShowtimeController : Controller
             query = query.Where(s => s.StartTime >= filterDate && s.StartTime < nextDate);
         }
 
-        var movies = await _context.Movies.Where(m => m.IsActive).OrderBy(m => m.Title).ToListAsync();
-        var rooms  = await _context.ScreeningRooms.Where(r => r.IsActive).OrderBy(r => r.RoomName).ToListAsync();
+        var movies = await _context.Movies.AsNoTracking().Where(m => m.IsActive).OrderBy(m => m.Title).ToListAsync();
+        var rooms  = await _context.ScreeningRooms.AsNoTracking().Where(r => r.IsActive).OrderBy(r => r.RoomName).ToListAsync();
 
         var vm = new ShowtimeIndexViewModel
         {
@@ -149,8 +150,8 @@ public class ShowtimeController : Controller
     // ── Helper ────────────────────────────────────────────────────────────
     private async Task<ShowtimeFormViewModel> BuildFormAsync(ShowtimeFormViewModel vm)
     {
-        var movies = await _context.Movies.Where(m => m.IsActive).OrderBy(m => m.Title).ToListAsync();
-        var rooms  = await _context.ScreeningRooms.Where(r => r.IsActive).OrderBy(r => r.RoomName).ToListAsync();
+        var movies = await _context.Movies.AsNoTracking().Where(m => m.IsActive).OrderBy(m => m.Title).ToListAsync();
+        var rooms  = await _context.ScreeningRooms.AsNoTracking().Where(r => r.IsActive).OrderBy(r => r.RoomName).ToListAsync();
         vm.Movies  = movies.Select(m => new SelectListItem(m.Title, m.MovieId.ToString()));
         vm.Rooms   = rooms.Select(r => new SelectListItem($"{r.RoomName} ({r.Rows * r.SeatsPerRow} ghế)", r.RoomId.ToString()));
         return vm;

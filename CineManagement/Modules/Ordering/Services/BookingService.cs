@@ -1,4 +1,5 @@
 ﻿using System.Data;
+using System.Text.Json;
 using CineManagement.Data;
 using CineManagement.DTOs;
 using CineManagement.Hubs;
@@ -6,25 +7,30 @@ using CineManagement.Models;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace CineManagement.Modules.Ordering.Services;
 
 public class BookingService : IBookingService
 {
-    public const int DefaultHoldMinutes = 7;
+    public const int DefaultHoldMinutes = 5;
+    public const int MaxSeatsPerOrder = 8;
 
     private readonly ApplicationDbContext _db;
     private readonly IHubContext<SeatBookingHub> _hubContext;
     private readonly ILogger<BookingService> _logger;
+    private readonly IMemoryCache? _cache;
 
     public BookingService(
         ApplicationDbContext db,
         IHubContext<SeatBookingHub> hubContext,
-        ILogger<BookingService> logger)
+        ILogger<BookingService> logger,
+        IMemoryCache? cache = null)
     {
         _db = db;
         _hubContext = hubContext;
         _logger = logger;
+        _cache = cache;
     }
 
     public async Task<SeatMapDto> GetSeatMapAsync(
@@ -51,12 +57,28 @@ public class BookingService : IBookingService
             .Where(ss => ss.ShowtimeId == showtimeId && ss.Seat != null && ss.Seat.IsActive)
             .ToListAsync(cancellationToken);
 
-        // Active SeatTypes for UI legend
-        var seatTypes = await _db.SeatTypes
-            .AsNoTracking()
-            .Where(st => st.IsActive)
-            .OrderBy(st => st.SeatTypeId)
-            .ToListAsync(cancellationToken);
+        // Active SeatTypes for UI legend (cached 5 minutes)
+        List<SeatType> seatTypes;
+        if (_cache != null)
+        {
+            seatTypes = await _cache.GetOrCreateAsync("active_seat_types", async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);
+                return await _db.SeatTypes
+                    .AsNoTracking()
+                    .Where(st => st.IsActive)
+                    .OrderBy(st => st.SeatTypeId)
+                    .ToListAsync(cancellationToken);
+            }) ?? new List<SeatType>();
+        }
+        else
+        {
+            seatTypes = await _db.SeatTypes
+                .AsNoTracking()
+                .Where(st => st.IsActive)
+                .OrderBy(st => st.SeatTypeId)
+                .ToListAsync(cancellationToken);
+        }
 
         var legend = seatTypes.Select(st => new SeatTypeLegendDto
         {
@@ -181,6 +203,15 @@ public class BookingService : IBookingService
             };
         }
 
+        if (seatIds.Count > MaxSeatsPerOrder)
+        {
+            return new HoldSeatResponseDto
+            {
+                Success = false,
+                Message = $"Bạn chỉ có thể chọn tối đa {MaxSeatsPerOrder} ghế trong một đơn hàng."
+            };
+        }
+
         var holdMinutes = request.HoldMinutes > 0 ? request.HoldMinutes : DefaultHoldMinutes;
         var now = DateTime.UtcNow;
         var expiresAt = now.AddMinutes(holdMinutes);
@@ -287,30 +318,21 @@ public class BookingService : IBookingService
             // Broadcast SignalR thời gian thực cho các client đang mở cùng suất chiếu
             try
             {
-                var groupName = SeatBookingHub.GetShowtimeGroup(request.ShowtimeId);
-                foreach (var prev in previousHolds)
-                {
-                    await _hubContext.Clients.Group(groupName).SendAsync("SeatStatusChanged", new
-                    {
-                        showtimeId = request.ShowtimeId,
-                        seatId = prev.SeatId,
-                        seatCode = prev.Seat?.SeatCode ?? $"#{prev.SeatId}",
-                        status = "Available",
-                        heldByUserId = (string?)null
-                    }, cancellationToken);
-                }
+                var updates = previousHolds
+                    .Select(prev => new SeatStatusBroadcastItem(
+                        prev.SeatId,
+                        prev.Seat?.SeatCode ?? $"#{prev.SeatId}",
+                        "Available",
+                        0,
+                        null))
+                    .Concat(targetSeats.Select(ss => new SeatStatusBroadcastItem(
+                        ss.SeatId,
+                        ss.Seat?.SeatCode ?? $"#{ss.SeatId}",
+                        "Held",
+                        1,
+                        userId)));
 
-                foreach (var ss in targetSeats)
-                {
-                    await _hubContext.Clients.Group(groupName).SendAsync("SeatStatusChanged", new
-                    {
-                        showtimeId = request.ShowtimeId,
-                        seatId = ss.SeatId,
-                        seatCode = ss.Seat?.SeatCode ?? $"#{ss.SeatId}",
-                        status = "Held",
-                        heldByUserId = userId
-                    }, cancellationToken);
-                }
+                await _hubContext.BroadcastSeatStatusBatchAsync(request.ShowtimeId, updates, cancellationToken);
             }
             catch (Exception hubEx)
             {
@@ -378,18 +400,14 @@ public class BookingService : IBookingService
 
         try
         {
-            var groupName = SeatBookingHub.GetShowtimeGroup(showtimeId);
-            foreach (var ss in seats)
-            {
-                await _hubContext.Clients.Group(groupName).SendAsync("SeatStatusChanged", new
-                {
-                    showtimeId,
-                    seatId = ss.SeatId,
-                    seatCode = ss.Seat?.SeatCode ?? $"#{ss.SeatId}",
-                    status = "Available",
-                    heldByUserId = (string?)null
-                }, cancellationToken);
-            }
+            var updates = seats.Select(ss => new SeatStatusBroadcastItem(
+                ss.SeatId,
+                ss.Seat?.SeatCode ?? $"#{ss.SeatId}",
+                "Available",
+                0,
+                null));
+
+            await _hubContext.BroadcastSeatStatusBatchAsync(showtimeId, updates, cancellationToken);
         }
         catch (Exception hubEx)
         {
@@ -512,8 +530,8 @@ public class BookingService : IBookingService
                 });
             }
 
-            // 3. Gia hạn trạng thái Held trên ShowtimeSeats trong 10 phút chờ thanh toán (tăng Version)
-            var holdExpiresAt = now.AddMinutes(10);
+            // 3. Gia hạn trạng thái Held trên ShowtimeSeats trong 5 phút chờ thanh toán (tăng Version)
+            var holdExpiresAt = now.AddMinutes(DefaultHoldMinutes);
             foreach (var ss in showtimeSeats)
             {
                 ss.Status = ShowtimeSeatStatus.Held;
@@ -550,6 +568,26 @@ public class BookingService : IBookingService
 
                 voucher.UsedCount++;
                 voucher.UpdatedAt = now;
+            }
+
+            // 6. Transactional Outbox Pattern: Ghi thông điệp gửi vé email trong cùng Transaction nguyên tử
+            if (!string.IsNullOrWhiteSpace(request.ContactEmail))
+            {
+                var outboxPayload = JsonSerializer.Serialize(new
+                {
+                    BookingId = booking.BookingId,
+                    BookingCode = booking.BookingCode,
+                    RecipientEmail = request.ContactEmail.Trim()
+                });
+
+                _db.OutboxMessages.Add(new OutboxMessage
+                {
+                    Type = "TicketEmail",
+                    Payload = outboxPayload,
+                    CreatedAt = now,
+                    RetryCount = 0,
+                    MaxRetries = 3
+                });
             }
 
             await _db.SaveChangesAsync(cancellationToken);

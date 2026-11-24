@@ -125,6 +125,24 @@ public class PaymentService : IPaymentService
             booking.PaidAt = now;
             booking.UpdatedAt = now;
 
+            if (booking.VoucherId.HasValue)
+            {
+                var voucher = await _db.Vouchers
+                    .FirstOrDefaultAsync(v => v.VoucherId == booking.VoucherId.Value, cancellationToken);
+                if (voucher != null)
+                {
+                    if (voucher.UsageLimit.HasValue && voucher.UsedCount >= voucher.UsageLimit.Value)
+                    {
+                        _logger.LogWarning("Mã giảm giá #{VoucherId} đã hết lượt sử dụng khi xác nhận đơn #{BookingId}", voucher.VoucherId, booking.BookingId);
+                        await transaction.RollbackAsync(cancellationToken);
+                        return false;
+                    }
+
+                    voucher.UsedCount++;
+                    voucher.UpdatedAt = now;
+                }
+            }
+
             // Chuyển toàn bộ ShowtimeSeats của vé sang Reserved và tăng Version
             var seatIds = booking.Tickets.Select(t => t.SeatId).Distinct().ToList();
             var showtimeSeats = await _db.ShowtimeSeats
@@ -178,18 +196,14 @@ public class PaymentService : IPaymentService
             // Phát sóng SignalR thời gian thực báo các ghế đã chuyển sang Reserved
             try
             {
-                var groupName = SeatBookingHub.GetShowtimeGroup(booking.ShowtimeId);
-                foreach (var ticket in booking.Tickets)
-                {
-                    await _hubContext.Clients.Group(groupName).SendAsync("SeatStatusChanged", new
-                    {
-                        showtimeId = booking.ShowtimeId,
-                        seatId = ticket.SeatId,
-                        seatCode = ticket.SeatCode,
-                        status = "Reserved",
-                        heldByUserId = (string?)null
-                    }, cancellationToken);
-                }
+                var updates = booking.Tickets.Select(ticket => new SeatStatusBroadcastItem(
+                    ticket.SeatId,
+                    ticket.SeatCode,
+                    "Reserved",
+                    2,
+                    null));
+
+                await _hubContext.BroadcastSeatStatusBatchAsync(booking.ShowtimeId, updates, cancellationToken);
             }
             catch (Exception hubEx)
             {
