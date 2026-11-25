@@ -69,12 +69,41 @@ public sealed class SeatHoldTimeoutWorker : BackgroundService
                     releasedSeats.Add(ss);
                 }
 
-                await db.SaveChangesAsync(cancellationToken);
-                _logger.LogInformation("[SeatHoldTimeoutWorker] Đã giải phóng {Count} ghế ShowtimeSeats hết hạn giữ chỗ.", expiredShowtimeSeats.Count);
+                try
+                {
+                    await db.SaveChangesAsync(cancellationToken);
+                    _logger.LogInformation("[SeatHoldTimeoutWorker] Đã giải phóng {Count} ghế ShowtimeSeats hết hạn giữ chỗ.", expiredShowtimeSeats.Count);
+                }
+                catch (DbUpdateConcurrencyException ex)
+                {
+                    _logger.LogWarning(ex, "[SeatHoldTimeoutWorker] Phát hiện xung đột Version khi giải phóng hàng loạt; chuyển sang xử lý từng ghế.");
+                    releasedSeats.Clear();
+                    foreach (var ss in expiredShowtimeSeats)
+                    {
+                        try
+                        {
+                            await db.Entry(ss).ReloadAsync(cancellationToken);
+                            if (ss.Status == ShowtimeSeatStatus.Held && ss.HoldExpiresAt != null && ss.HoldExpiresAt <= now)
+                            {
+                                ss.Status = ShowtimeSeatStatus.Available;
+                                ss.HeldByUserId = null;
+                                ss.HoldExpiresAt = null;
+                                ss.Version++;
+                                ss.UpdatedAt = now;
+                                await db.SaveChangesAsync(cancellationToken);
+                                releasedSeats.Add(ss);
+                            }
+                        }
+                        catch (DbUpdateConcurrencyException)
+                        {
+                            // Ghế vừa được người khác cập nhật (đặt/nhả) song song, bỏ qua an toàn
+                        }
+                    }
+                }
             }
 
-            // 2. Quét các đơn hàng Pending quá hạn giữ chỗ (10 phút trước)
-            var threshold = DateTime.Now.AddMinutes(-10);
+            // 2. Quét các đơn hàng Pending quá hạn giữ chỗ (5 phút UTC)
+            var threshold = now.AddMinutes(-5);
             var staleBookings = await db.Bookings
                 .Include(b => b.Payments)
                 .Include(b => b.Tickets)
@@ -132,22 +161,21 @@ public sealed class SeatHoldTimeoutWorker : BackgroundService
                 _logger.LogInformation("[SeatHoldTimeoutWorker] Đã chuyển {Count} đơn hàng Pending quá hạn sang Expired và giải phóng ghế liên quan.", staleBookings.Count);
             }
 
-            // 3. Phát sóng SignalR báo các ghế hết hạn đã trở về trạng thái Available
+            // 3. Phát sóng SignalR song song theo từng suất chiếu báo các ghế hết hạn đã trở về trạng thái Available
             if (releasedSeats.Count > 0)
             {
-                foreach (var ss in releasedSeats.DistinctBy(x => x.ShowtimeSeatId))
+                foreach (var group in releasedSeats.DistinctBy(x => x.ShowtimeSeatId).GroupBy(x => x.ShowtimeId))
                 {
                     try
                     {
-                        var groupName = SeatBookingHub.GetShowtimeGroup(ss.ShowtimeId);
-                        await _hubContext.Clients.Group(groupName).SendAsync("SeatStatusChanged", new
-                        {
-                            showtimeId = ss.ShowtimeId,
-                            seatId = ss.SeatId,
-                            seatCode = ss.Seat?.SeatCode ?? $"#{ss.SeatId}",
-                            status = "Available",
-                            heldByUserId = (string?)null
-                        }, cancellationToken);
+                        var updates = group.Select(ss => new SeatStatusBroadcastItem(
+                            ss.SeatId,
+                            ss.Seat?.SeatCode ?? $"#{ss.SeatId}",
+                            "Available",
+                            0,
+                            null));
+
+                        await _hubContext.BroadcastSeatStatusBatchAsync(group.Key, updates, cancellationToken);
                     }
                     catch { }
                 }

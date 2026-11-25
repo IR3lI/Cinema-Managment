@@ -8,7 +8,7 @@
 
     long holdUntilMs = Model.HoldExpiresAt.HasValue
         ? (long)(Model.HoldExpiresAt.Value.ToUniversalTime() - DateTime.UnixEpoch).TotalMilliseconds
-        : (long)(DateTime.UtcNow.AddMinutes(10) - DateTime.UnixEpoch).TotalMilliseconds;
+        : (long)(DateTime.UtcNow.AddMinutes(5) - DateTime.UnixEpoch).TotalMilliseconds;
 }
 
 <div data-holduntil="@holdUntilMs" id="checkoutHoldUntilData" style="display:none"></div>
@@ -81,7 +81,7 @@
     </div>
     <div class="flex items-center gap-2 bg-white px-4 py-1.5 rounded-xl border border-amber-300 shadow-xs">
         <i class="ph ph-clock text-amber-600 font-bold"></i>
-        <span id="checkoutTimer" class="text-amber-800 font-black text-lg tabular-nums">09:59</span>
+        <span id="checkoutTimer" class="text-amber-800 font-black text-lg tabular-nums">05:00</span>
     </div>
 </div>
 

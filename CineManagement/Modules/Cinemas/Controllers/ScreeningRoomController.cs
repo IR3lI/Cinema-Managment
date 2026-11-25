@@ -21,6 +21,8 @@ public class ScreeningRoomController : Controller
     public async Task<IActionResult> Index()
     {
         var rooms = await _context.ScreeningRooms
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(r => r.Cinema)
             .Include(r => r.Seats)
             .Include(r => r.Showtimes)
@@ -33,6 +35,8 @@ public class ScreeningRoomController : Controller
     public async Task<IActionResult> Details(int id)
     {
         var room = await _context.ScreeningRooms
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(r => r.Cinema)
             .Include(r => r.Seats.OrderBy(s => s.GridRow).ThenBy(s => s.GridCol))
                 .ThenInclude(s => s.SeatType)
@@ -40,7 +44,7 @@ public class ScreeningRoomController : Controller
 
         if (room == null) return NotFound();
 
-        ViewBag.SeatTypes = await _context.SeatTypes.OrderBy(st => st.SeatTypeId).ToListAsync();
+        ViewBag.SeatTypes = await _context.SeatTypes.AsNoTracking().OrderBy(st => st.SeatTypeId).ToListAsync();
         ViewBag.FutureShowtimesCount = await _context.Showtimes
             .CountAsync(s => s.RoomId == id && s.StartTime >= DateTime.UtcNow);
 
@@ -52,6 +56,8 @@ public class ScreeningRoomController : Controller
     public async Task<IActionResult> LayoutBuilder(int id)
     {
         var room = await _context.ScreeningRooms
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(r => r.Cinema)
             .Include(r => r.Seats.OrderBy(s => s.GridRow).ThenBy(s => s.GridCol))
                 .ThenInclude(s => s.SeatType)
@@ -59,7 +65,7 @@ public class ScreeningRoomController : Controller
 
         if (room == null) return NotFound();
 
-        ViewBag.SeatTypes = await _context.SeatTypes.OrderBy(st => st.SeatTypeId).ToListAsync();
+        ViewBag.SeatTypes = await _context.SeatTypes.AsNoTracking().OrderBy(st => st.SeatTypeId).ToListAsync();
         ViewBag.FutureShowtimesCount = await _context.Showtimes
             .CountAsync(s => s.RoomId == id && s.StartTime >= DateTime.UtcNow);
 
@@ -309,6 +315,8 @@ public class ScreeningRoomController : Controller
     public async Task<IActionResult> SeatTypes()
     {
         var types = await _context.SeatTypes
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(st => st.Seats)
             .OrderBy(st => st.SeatTypeId)
             .ToListAsync();

@@ -531,7 +531,7 @@ public class AdminController : Controller
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Outbox(string? status, string? search)
     {
-        var query = _context.OutboxMessages.AsQueryable();
+        var query = _context.OutboxMessages.AsNoTracking().AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(status))
         {
@@ -577,6 +577,7 @@ public class AdminController : Controller
         msg.RetryCount = 0;
         msg.LastError = null;
         msg.ProcessedAt = null;
+        msg.NextAttemptAt = null;
         await _context.SaveChangesAsync();
 
         TempData["Success"] = $"Đã reset thông điệp Outbox #{id} về trạng thái Pending. Worker sẽ lập tức gửi lại trong vài giây!";

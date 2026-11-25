@@ -153,6 +153,12 @@
                                 <span class="small font-monospace @(msg.RetryCount > 0 ? "text-danger fw-bold" : "text-muted")">
                                     @msg.RetryCount / @msg.MaxRetries
                                 </span>
+                                @if (isPending && msg.NextAttemptAt.HasValue)
+                                {
+                                    <div class="text-muted font-monospace" style="font-size: 11px;">
+                                        Thử lại lúc: @msg.NextAttemptAt.Value.ToString("HH:mm:ss")
+                                    </div>
+                                }
                             </td>
                             <td>
                                 @if (isProcessed)

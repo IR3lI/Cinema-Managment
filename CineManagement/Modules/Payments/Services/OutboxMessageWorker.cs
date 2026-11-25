@@ -24,6 +24,9 @@ public sealed class OutboxMessageWorker : BackgroundService
         _logger = logger;
     }
 
+    public static TimeSpan ComputeBackoffDelay(int retryCount)
+        => TimeSpan.FromSeconds(5 * Math.Pow(2, Math.Max(0, retryCount - 1)));
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(PollInterval);
@@ -43,8 +46,11 @@ public sealed class OutboxMessageWorker : BackgroundService
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
 
+            var now = DateTime.UtcNow;
             var pendingMessages = await db.OutboxMessages
-                .Where(m => m.ProcessedAt == null && m.RetryCount < m.MaxRetries)
+                .Where(m => m.ProcessedAt == null
+                         && m.RetryCount < m.MaxRetries
+                         && (m.NextAttemptAt == null || m.NextAttemptAt <= now))
                 .OrderBy(m => m.CreatedAt)
                 .Take(10)
                 .ToListAsync(cancellationToken);
@@ -65,6 +71,7 @@ public sealed class OutboxMessageWorker : BackgroundService
                             await emailService.SendTicketEmailAsync(bookingId, cancellationToken);
                             msg.ProcessedAt = DateTime.UtcNow;
                             msg.LastError = null;
+                            msg.NextAttemptAt = null;
                             _logger.LogInformation(
                                 "[OutboxMessageWorker] Đã xử lý thành công OutboxMessage #{Id} (TicketEmail cho Booking #{BookingId}).",
                                 msg.Id, bookingId);
@@ -73,21 +80,26 @@ public sealed class OutboxMessageWorker : BackgroundService
                         {
                             msg.RetryCount = msg.MaxRetries;
                             msg.LastError = "Payload thiếu BookingId hợp lệ.";
+                            msg.NextAttemptAt = null;
                         }
                     }
                     else
                     {
                         msg.ProcessedAt = DateTime.UtcNow;
+                        msg.NextAttemptAt = null;
                     }
                 }
                 catch (Exception ex)
                 {
                     msg.RetryCount++;
                     msg.LastError = ex.Message.Length > 1900 ? ex.Message[..1900] : ex.Message;
+                    msg.NextAttemptAt = msg.RetryCount < msg.MaxRetries
+                        ? DateTime.UtcNow.Add(ComputeBackoffDelay(msg.RetryCount))
+                        : null;
                     _logger.LogWarning(
                         ex,
-                        "[OutboxMessageWorker] Lỗi xử lý OutboxMessage #{Id} (Lần thử {Retry}/{Max}): {Error}",
-                        msg.Id, msg.RetryCount, msg.MaxRetries, ex.Message);
+                        "[OutboxMessageWorker] Lỗi xử lý OutboxMessage #{Id} (Lần thử {Retry}/{Max}, lần kế tiếp: {NextAttemptAt}): {Error}",
+                        msg.Id, msg.RetryCount, msg.MaxRetries, msg.NextAttemptAt, ex.Message);
                 }
             }
 

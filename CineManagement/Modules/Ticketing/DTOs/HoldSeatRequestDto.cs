@@ -11,12 +11,12 @@ public sealed record HoldSeatRequestDto
 
     [Required(ErrorMessage = "Vui lòng chọn ít nhất một ghế.")]
     [MinLength(1, ErrorMessage = "Vui lòng chọn ít nhất một ghế.")]
-    [MaxLength(10, ErrorMessage = "Không được chọn quá 10 ghế trong một lần đặt.")]
+    [MaxLength(8, ErrorMessage = "Không được chọn quá 8 ghế trong một lần đặt.")]
     public List<int> SeatIds { get; init; } = [];
 
-    /// <summary>Thời gian giữ ghế (phút). Mặc định 10 — khớp HoldMinutes hiện tại.</summary>
+    /// <summary>Thời gian giữ ghế (phút). Mặc định 5 — khớp chính sách giữ chỗ 5 phút.</summary>
     [Range(1, 30, ErrorMessage = "Thời gian giữ ghế phải từ 1 đến 30 phút.")]
-    public int HoldMinutes { get; init; } = 10;
+    public int HoldMinutes { get; init; } = 5;
 }
 
 /// <summary>Kết quả giữ ghế — cần cho chữ ký HoldSeatAsync.</summary>

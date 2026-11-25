@@ -1,25 +1,89 @@
-name: CI/CD Pipeline - CineManagement
+name: CI/CD Pipeline - CineManagement (dev / staging / product)
 
 on:
   push:
-    branches: [ "main" ]
+    branches:
+      - dev
+      - staging
+      - main
+    tags:
+      - "dev*"
+      - "staging*"
+      - "product*"
   workflow_dispatch:
+    inputs:
+      env_tag:
+        description: "Chọn tag môi trường cần triển khai (dev / staging / product)"
+        required: true
+        default: "dev"
+        type: choice
+        options:
+          - dev
+          - staging
+          - product
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  test:
+    name: Run .NET 10 Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Run Unit Tests
+        run: dotnet test CineManagement/tests/CineManagement.Tests/CineManagement.Tests.csproj -c Release --verbosity normal
+
   build-and-push:
     name: Build & Push Docker Image to GHCR
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+    outputs:
+      env_tag: ${{ steps.resolve_env.outputs.env_tag }}
+      aspnet_env: ${{ steps.resolve_env.outputs.aspnet_env }}
+      image_repo: ${{ steps.resolve_env.outputs.image_repo }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Resolve Environment Tag (dev / staging / product)
+        id: resolve_env
+        run: |
+          IMAGE_REPO=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+          REF_NAME="${{ github.event.inputs.env_tag || github.ref_name }}"
+
+          if [[ "$REF_NAME" == product* || "$REF_NAME" == "main" ]]; then
+            ENV_TAG="product"
+            ASPNET_ENV="Production"
+          elif [[ "$REF_NAME" == staging* ]]; then
+            ENV_TAG="staging"
+            ASPNET_ENV="Staging"
+          else
+            ENV_TAG="dev"
+            ASPNET_ENV="Development"
+          fi
+
+          echo "env_tag=$ENV_TAG" >> "$GITHUB_OUTPUT"
+          echo "aspnet_env=$ASPNET_ENV" >> "$GITHUB_OUTPUT"
+          echo "image_repo=$IMAGE_REPO" >> "$GITHUB_OUTPUT"
+
+          TAGS="${{ env.REGISTRY }}/${IMAGE_REPO}:${ENV_TAG},${{ env.REGISTRY }}/${IMAGE_REPO}:${ENV_TAG}-${SHORT_SHA}"
+          if [[ "$ENV_TAG" == "product" ]]; then
+            TAGS="${TAGS},${{ env.REGISTRY }}/${IMAGE_REPO}:latest"
+          fi
+          echo "docker_tags=$TAGS" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Container Registry (GHCR)
         uses: docker/login-action@v3
@@ -27,15 +91,6 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract metadata for Docker
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=raw,value=latest
-            type=sha,format=short
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -46,16 +101,15 @@ jobs:
           context: ./CineManagement
           file: ./CineManagement/Dockerfile
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: ${{ steps.resolve_env.outputs.docker_tags }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
   deploy:
-    name: Deploy to VPS / Amazon EC2 via SSH
+    name: Deploy (${{ needs.build-and-push.outputs.env_tag }}) to VPS via SSH
     needs: build-and-push
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    environment: ${{ needs.build-and-push.outputs.env_tag }}
 
     steps:
       - name: Deploy to Remote Server
@@ -66,16 +120,18 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_SSH_PORT || 22 }}
           script: |
-            echo "==> Bắt đầu cập nhật hệ thống CineManagement trên VPS..."
-            cd /opt/cinemanagement/CineManagement
-            
-            # Kéo image mới nhất từ GitHub Container Registry
+            set -e
+            DEPLOY_DIR="${{ vars.DEPLOY_DIR || '/opt/cinemanagement/CineManagement' }}"
+            echo "==> Bắt đầu cập nhật CineManagement [${{ needs.build-and-push.outputs.env_tag }}] tại ${DEPLOY_DIR}..."
+            cd "$DEPLOY_DIR"
+
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+            export APP_IMAGE="${{ env.REGISTRY }}/${{ needs.build-and-push.outputs.image_repo }}"
+            export IMAGE_TAG="${{ needs.build-and-push.outputs.env_tag }}"
+            export ASPNETCORE_ENVIRONMENT="${{ needs.build-and-push.outputs.aspnet_env }}"
+
             docker compose pull app
-            
-            # Khởi động lại container app mà không gián đoạn MariaDB, NGINX
             docker compose up -d --remove-orphans app
-            
-            # Dọn dẹp image cũ tiết kiệm dung lượng ổ đĩa
             docker image prune -f
-            echo "==> Triển khai hoàn tất thành công!"
+            echo "==> Triển khai [${IMAGE_TAG}] hoàn tất thành công!"

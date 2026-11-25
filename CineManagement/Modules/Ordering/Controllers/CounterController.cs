@@ -1,5 +1,6 @@
 using System.Data;
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
@@ -53,19 +54,22 @@ public class CounterController : Controller
         List<CounterFnbItemDto>? FnbItems,
         string? CustomerName,
         string? CustomerPhone,
-        PaymentMethod PaymentMethod = PaymentMethod.Cash);
+        PaymentMethod PaymentMethod = PaymentMethod.Cash,
+        string? CustomerEmail = null);
 
     // ── Giao diện chính Quầy POS (/Counter) ───────────────────────────────
     [HttpGet]
     public async Task<IActionResult> Index(int? cinemaId, int? showtimeId)
     {
         var cinemas = await _context.Cinemas
+            .AsNoTracking()
             .Where(c => c.IsActive)
             .OrderBy(c => c.CinemaId)
             .ToListAsync();
 
         var fromTime = DateTime.Today;
         var showtimesQuery = _context.Showtimes
+            .AsNoTracking()
             .Include(s => s.Movie)
             .Include(s => s.Room)
                 .ThenInclude(r => r!.Cinema)
@@ -82,6 +86,7 @@ public class CounterController : Controller
             .ToListAsync();
 
         var foodItems = await _context.FoodItems
+            .AsNoTracking()
             .Where(f => f.IsAvailable)
             .OrderBy(f => f.Category)
             .ThenBy(f => f.Price)
@@ -89,6 +94,8 @@ public class CounterController : Controller
 
         // Mẫu vé đã thanh toán để 1-Click Test nhanh tại quầy
         var sampleBookings = await _context.Bookings
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(b => b.Tickets)
             .Include(b => b.Showtime).ThenInclude(s => s!.Movie)
             .Include(b => b.Showtime).ThenInclude(s => s!.Room).ThenInclude(r => r!.Cinema)
@@ -99,6 +106,8 @@ public class CounterController : Controller
 
         // Lịch sử in vé trong ca hôm nay
         var recentPrinted = await _context.Bookings
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(b => b.Tickets).ThenInclude(t => t.PrintedBy)
             .Include(b => b.Showtime).ThenInclude(s => s!.Movie)
             .Include(b => b.Showtime).ThenInclude(s => s!.Room)
@@ -150,6 +159,8 @@ public class CounterController : Controller
 
         // Tìm theo BookingCode trước
         var booking = await _context.Bookings
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(b => b.User)
             .Include(b => b.Showtime).ThenInclude(s => s!.Movie)
             .Include(b => b.Showtime).ThenInclude(s => s!.Room).ThenInclude(r => r!.Cinema)
@@ -162,6 +173,7 @@ public class CounterController : Controller
         if (booking == null)
         {
             var ticket = await _context.Tickets
+                .AsNoTracking()
                 .FirstOrDefaultAsync(t =>
                     t.TicketCode == lookupCode ||
                     t.TicketCode == rawCode ||
@@ -170,6 +182,8 @@ public class CounterController : Controller
             if (ticket != null)
             {
                 booking = await _context.Bookings
+                    .AsNoTracking()
+                    .AsSplitQuery()
                     .Include(b => b.User)
                     .Include(b => b.Showtime).ThenInclude(s => s!.Movie)
                     .Include(b => b.Showtime).ThenInclude(s => s!.Room).ThenInclude(r => r!.Cinema)
@@ -245,6 +259,7 @@ public class CounterController : Controller
         }).ToList();
 
         var availableFoodItems = await _context.FoodItems
+            .AsNoTracking()
             .Where(f => f.IsAvailable)
             .OrderBy(f => f.Category)
             .ThenBy(f => f.Price)
@@ -446,7 +461,32 @@ public class CounterController : Controller
         }
     }
 
-    // ── 3. Lấy sơ đồ ghế 2D cho Walk-in POS tại quầy ──────────────────────
+    // ── 3. Lấy danh sách suất chiếu theo rạp & sơ đồ ghế 2D cho Walk-in POS ─
+    [HttpGet]
+    public async Task<IActionResult> GetShowtimesByCinema(int cinemaId)
+    {
+        var fromTime = DateTime.Today;
+        var list = await _context.Showtimes
+            .AsNoTracking()
+            .Where(s => s.Status == ShowtimeStatus.Available
+                     && s.StartTime >= fromTime
+                     && s.Room != null
+                     && s.Room.CinemaId == cinemaId)
+            .OrderBy(s => s.StartTime)
+            .Take(40)
+            .Select(s => new
+            {
+                showtimeId = s.ShowtimeId,
+                movieTitle = s.Movie != null ? s.Movie.Title : "Phim chiếu rạp",
+                movieFormat = s.Movie != null ? (s.Movie.Format ?? "2D") : "2D",
+                roomName = s.Room != null ? s.Room.RoomName : "Phòng chiếu",
+                startTimeStr = s.StartTime.ToVietnameseDateTimeString()
+            })
+            .ToListAsync();
+
+        return Json(list);
+    }
+
     [HttpGet]
     public async Task<IActionResult> GetShowtimeSeatMap(int showtimeId)
     {
@@ -562,13 +602,15 @@ public class CounterController : Controller
             var totalAmount = ticketAmount + fnbAmount;
             var bookingCode = $"POS-{DateTime.Now:yyMMdd}-{Random.Shared.Next(1000, 9999)}";
             var customerName = string.IsNullOrWhiteSpace(request.CustomerName) ? "Khách vãng lai (Walk-in)" : request.CustomerName.Trim();
+            var customerEmail = string.IsNullOrWhiteSpace(request.CustomerEmail) ? null : request.CustomerEmail.Trim();
 
             var booking = new Booking
             {
-                UserId = staffUserId,
+                UserId = null,
+                SoldByStaffId = staffUserId,
                 ShowtimeId = request.ShowtimeId,
                 BookingCode = bookingCode,
-                BookingTime = DateTime.Now,
+                BookingTime = nowUtc,
                 TicketAmount = ticketAmount,
                 FnBAmount = fnbAmount,
                 TotalAmount = totalAmount,
@@ -579,6 +621,7 @@ public class CounterController : Controller
                 PaymentMethod = request.PaymentMethod,
                 PaymentReference = $"WALKIN-{DateTime.UtcNow:yyMMddHHmmss}",
                 PaidAt = nowUtc,
+                ContactEmail = customerEmail,
                 ContactPhone = request.CustomerPhone?.Trim(),
                 Notes = $"Bán trực tiếp tại quầy POS - Khách: {customerName}",
                 CreatedAt = nowUtc,
@@ -645,24 +688,40 @@ public class CounterController : Controller
                 CreatedAt = nowUtc
             });
 
+            // Transactional Outbox Pattern: Nếu khách Walk-in cung cấp email, đẩy OutboxMessage trong cùng transaction
+            if (!string.IsNullOrWhiteSpace(customerEmail))
+            {
+                var outboxPayload = JsonSerializer.Serialize(new
+                {
+                    BookingId = booking.BookingId,
+                    BookingCode = booking.BookingCode,
+                    RecipientEmail = customerEmail
+                });
+
+                _context.OutboxMessages.Add(new OutboxMessage
+                {
+                    Type = "TicketEmail",
+                    Payload = outboxPayload,
+                    CreatedAt = nowUtc,
+                    RetryCount = 0,
+                    MaxRetries = 3
+                });
+            }
+
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
 
-            // Phát sóng SignalR thời gian thực báo các ghế đã bán
+            // Phát sóng SignalR song song báo các ghế đã bán
             try
             {
-                var groupName = SeatBookingHub.GetShowtimeGroup(request.ShowtimeId);
-                foreach (var ss in targetSeats)
-                {
-                    await _hubContext.Clients.Group(groupName).SendAsync("SeatStatusChanged", new
-                    {
-                        showtimeId = request.ShowtimeId,
-                        seatId = ss.SeatId,
-                        seatCode = ss.Seat?.SeatCode ?? $"#{ss.SeatId}",
-                        status = "Reserved",
-                        heldByUserId = (string?)null
-                    });
-                }
+                var updates = targetSeats.Select(ss => new SeatStatusBroadcastItem(
+                    ss.SeatId,
+                    ss.Seat?.SeatCode ?? $"#{ss.SeatId}",
+                    "Reserved",
+                    2,
+                    null));
+
+                await _hubContext.BroadcastSeatStatusBatchAsync(request.ShowtimeId, updates);
             }
             catch (Exception hubEx)
             {
@@ -698,6 +757,8 @@ public class CounterController : Controller
     public async Task<IActionResult> PrintThermalTicket(int bookingId)
     {
         var booking = await _context.Bookings
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(b => b.User)
             .Include(b => b.Showtime).ThenInclude(s => s!.Movie)
             .Include(b => b.Showtime).ThenInclude(s => s!.Room).ThenInclude(r => r!.Cinema)

@@ -42,8 +42,9 @@ public static class SeedData
                 `RetryCount` int NOT NULL DEFAULT 0,
                 `MaxRetries` int NOT NULL DEFAULT 3,
                 `LastError` varchar(2000) NULL,
+                `NextAttemptAt` datetime(6) NULL,
                 PRIMARY KEY (`Id`),
-                INDEX `IX_outboxmessages_ProcessedAt_RetryCount` (`ProcessedAt`, `RetryCount`)
+                INDEX `IX_outboxmessages_ProcessedAt_RetryCount_NextAttemptAt` (`ProcessedAt`, `RetryCount`, `NextAttemptAt`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
 
             "ALTER TABLE `screeningrooms` ADD COLUMN IF NOT EXISTS `CinemaId` int NULL;",
@@ -55,7 +56,19 @@ public static class SeedData
             "ALTER TABLE `tickets` ADD COLUMN IF NOT EXISTS `IsPrinted` tinyint(1) NOT NULL DEFAULT 0;",
             "ALTER TABLE `tickets` ADD COLUMN IF NOT EXISTS `PrintedAt` datetime(6) NULL;",
             "ALTER TABLE `tickets` ADD COLUMN IF NOT EXISTS `PrintedByUserId` varchar(450) NULL;",
-            "ALTER TABLE `tickets` ADD COLUMN IF NOT EXISTS `ThermalReceiptCode` varchar(50) NULL;"
+            "ALTER TABLE `tickets` ADD COLUMN IF NOT EXISTS `ThermalReceiptCode` varchar(50) NULL;",
+            "ALTER TABLE `outboxmessages` ADD COLUMN IF NOT EXISTS `NextAttemptAt` datetime(6) NULL;",
+            "ALTER TABLE `bookings` MODIFY COLUMN `UserId` varchar(450) NULL;",
+            "ALTER TABLE `bookings` ADD COLUMN IF NOT EXISTS `SoldByStaffId` varchar(450) NULL;",
+            "CREATE INDEX IF NOT EXISTS `IX_outboxmessages_ProcessedAt_RetryCount_NextAttemptAt` ON `outboxmessages` (`ProcessedAt`, `RetryCount`, `NextAttemptAt`);",
+            "CREATE INDEX IF NOT EXISTS `IX_showtimeseats_Status_HoldExpiresAt` ON `showtimeseats` (`Status`, `HoldExpiresAt`);",
+            "CREATE INDEX IF NOT EXISTS `IX_showtimeseats_ShowtimeId_Status_HeldByUserId` ON `showtimeseats` (`ShowtimeId`, `Status`, `HeldByUserId`);",
+            "CREATE INDEX IF NOT EXISTS `IX_bookings_UserId_ShowtimeId_Status` ON `bookings` (`UserId`, `ShowtimeId`, `Status`);",
+            "CREATE INDEX IF NOT EXISTS `IX_bookings_UserId_BookingTime` ON `bookings` (`UserId`, `BookingTime`);",
+            "CREATE INDEX IF NOT EXISTS `IX_bookings_Status_BookingTime` ON `bookings` (`Status`, `BookingTime`);",
+            "CREATE INDEX IF NOT EXISTS `IX_bookings_BookingCode_Status` ON `bookings` (`BookingCode`, `Status`);",
+            "CREATE INDEX IF NOT EXISTS `IX_showtimes_MovieId_Status_StartTime` ON `showtimes` (`MovieId`, `Status`, `StartTime`);",
+            "CREATE INDEX IF NOT EXISTS `IX_showtimes_RoomId_StartTime` ON `showtimes` (`RoomId`, `StartTime`);"
         };
 
         foreach (var sql in ddlStatements)

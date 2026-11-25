@@ -35,16 +35,20 @@ if (!string.IsNullOrEmpty(resolvedWebRoot))
     builder.Environment.WebRootPath = resolvedWebRoot;
 }
 
-// ── Database Configuration (Pure MySQL/MariaDB) ─────────────────────────────
+// ── Database Configuration (Pure MySQL/MariaDB with Connection Pooling) ─────
 var mySqlConnStr = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? "Server=localhost;Port=3306;Database=cinema_db;Uid=root;Pwd=;CharSet=utf8mb4;";
 if (!mySqlConnStr.Contains("CharSet=", StringComparison.OrdinalIgnoreCase))
 {
     mySqlConnStr = mySqlConnStr.TrimEnd(';') + ";CharSet=utf8mb4;";
 }
+if (!mySqlConnStr.Contains("Pooling=", StringComparison.OrdinalIgnoreCase))
+{
+    mySqlConnStr = mySqlConnStr.TrimEnd(';') + ";Pooling=true;MinimumPoolSize=10;MaximumPoolSize=200;";
+}
 
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseMySQL(mySqlConnStr));
+builder.Services.AddDbContextPool<ApplicationDbContext>(options =>
+    options.UseMySQL(mySqlConnStr), poolSize: 256);
 
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
@@ -130,9 +134,23 @@ builder.Services.AddTicketingModule();
 builder.Services.AddOrderingModule();
 builder.Services.AddPaymentsModule();
 
-// ── Smtp Options & SignalR ─────────────────────────────────────────────────
+// ── Smtp Options, Cache, Compression & SignalR ─────────────────────────────
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.SectionName));
+builder.Services.AddMemoryCache();
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+});
 builder.Services.AddSignalR();
+
+// ── ThreadPool & Kestrel High-Throughput Tuning (>= 500 req/sec) ───────────
+ThreadPool.SetMinThreads(200, 200);
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxConcurrentConnections = 2000;
+    options.Limits.MaxConcurrentUpgradedConnections = 2000;
+    options.Limits.KeepAliveTimeout = TimeSpan.FromMinutes(2);
+});
 
 // ── MVC Controllers & Modular Razor View Resolution ────────────────────────
 builder.Services.AddControllersWithViews()
@@ -176,6 +194,7 @@ else
     // No HSTS / HTTPS redirect for easy demo without SSL cert
 }
 
+app.UseResponseCompression();
 app.UseStaticFiles();
 
 // ── Explicit Physical File Provider for /uploads (Posters & FnB) ─────────────

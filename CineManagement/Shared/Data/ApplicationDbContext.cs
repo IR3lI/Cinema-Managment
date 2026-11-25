@@ -59,7 +59,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<OutboxMessage>()
             .HasKey(o => o.Id);
         builder.Entity<OutboxMessage>()
-            .HasIndex(o => new { o.ProcessedAt, o.RetryCount });
+            .HasIndex(o => new { o.ProcessedAt, o.RetryCount, o.NextAttemptAt })
+            .HasDatabaseName("IX_outboxmessages_ProcessedAt_RetryCount_NextAttemptAt");
 
         // ── Staff -> User (1-1) ─────────────────────────────────────────────
         builder.Entity<Staff>()
@@ -131,6 +132,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .Property(s => s.TicketPrice)
             .HasPrecision(18, 2);
 
+        builder.Entity<Showtime>()
+            .HasIndex(s => new { s.MovieId, s.Status, s.StartTime })
+            .HasDatabaseName("IX_showtimes_MovieId_Status_StartTime");
+
+        builder.Entity<Showtime>()
+            .HasIndex(s => new { s.RoomId, s.StartTime })
+            .HasDatabaseName("IX_showtimes_RoomId_StartTime");
+
         // ── ShowtimeSeat (showtime_seats) ───────────────────────────────────
         builder.Entity<ShowtimeSeat>()
             .HasKey(ss => ss.ShowtimeSeatId);
@@ -165,6 +174,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .IsUnique();
 
         builder.Entity<ShowtimeSeat>()
+            .HasIndex(ss => new { ss.Status, ss.HoldExpiresAt })
+            .HasDatabaseName("IX_showtimeseats_Status_HoldExpiresAt");
+
+        builder.Entity<ShowtimeSeat>()
+            .HasIndex(ss => new { ss.ShowtimeId, ss.Status, ss.HeldByUserId })
+            .HasDatabaseName("IX_showtimeseats_ShowtimeId_Status_HeldByUserId");
+
+        builder.Entity<ShowtimeSeat>()
             .Property(ss => ss.Price)
             .HasPrecision(18, 2);
 
@@ -173,7 +190,15 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .HasOne(b => b.User)
             .WithMany(u => u.Bookings)
             .HasForeignKey(b => b.UserId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<Booking>()
+            .HasOne(b => b.SoldByStaff)
+            .WithMany()
+            .HasForeignKey(b => b.SoldByStaffId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.Entity<Booking>()
             .HasOne(b => b.Showtime)
@@ -184,6 +209,22 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<Booking>()
             .HasIndex(b => b.BookingCode)
             .IsUnique();
+
+        builder.Entity<Booking>()
+            .HasIndex(b => new { b.UserId, b.ShowtimeId, b.Status })
+            .HasDatabaseName("IX_bookings_UserId_ShowtimeId_Status");
+
+        builder.Entity<Booking>()
+            .HasIndex(b => new { b.UserId, b.BookingTime })
+            .HasDatabaseName("IX_bookings_UserId_BookingTime");
+
+        builder.Entity<Booking>()
+            .HasIndex(b => new { b.Status, b.BookingTime })
+            .HasDatabaseName("IX_bookings_Status_BookingTime");
+
+        builder.Entity<Booking>()
+            .HasIndex(b => new { b.BookingCode, b.Status })
+            .HasDatabaseName("IX_bookings_BookingCode_Status");
 
         builder.Entity<Booking>()
             .HasOne(b => b.Voucher)

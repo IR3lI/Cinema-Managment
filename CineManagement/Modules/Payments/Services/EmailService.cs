@@ -60,7 +60,7 @@ public sealed class EmailService : IEmailService
             if (booking == null)
             {
                 _logger.LogWarning("Không tìm thấy đơn hàng #{BookingId} để gửi email vé.", bookingId);
-                return;
+                throw new InvalidOperationException($"Không tìm thấy đơn hàng #{bookingId} để gửi email vé.");
             }
 
             var toEmail = booking.ContactEmail ?? booking.User?.Email;
@@ -93,6 +93,7 @@ public sealed class EmailService : IEmailService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Lỗi xử lý gửi email vé đơn #{BookingId}", bookingId);
+            throw;
         }
     }
 
@@ -103,8 +104,8 @@ public sealed class EmailService : IEmailService
     {
         if (string.IsNullOrWhiteSpace(_options.Host) || string.IsNullOrWhiteSpace(_options.FromEmail) || string.IsNullOrWhiteSpace(_options.Password))
         {
-            _logger.LogWarning("Chưa cấu hình đầy đủ SMTP Gmail trong appsettings.json. Bỏ qua gửi email thực tế cho đơn {BookingCode}.", orderDetails.BookingCode);
-            return;
+            _logger.LogWarning("Chưa cấu hình đầy đủ SMTP Gmail trong appsettings.json. Không thể gửi email cho đơn {BookingCode}.", orderDetails.BookingCode);
+            throw new InvalidOperationException("Chưa cấu hình đầy đủ SMTP Gmail trong appsettings.json.");
         }
 
         using var message = new MailMessage

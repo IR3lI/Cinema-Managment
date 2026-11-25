@@ -38,4 +38,7 @@ public class OutboxMessage
     [StringLength(2000)]
     [Display(Name = "Lỗi gần nhất")]
     public string? LastError { get; set; }
+
+    [Display(Name = "Thời điểm thử lại kế tiếp (UTC)")]
+    public DateTime? NextAttemptAt { get; set; }
 }
