@@ -133,5 +133,11 @@ jobs:
 
             docker compose pull app
             docker compose up -d --remove-orphans app
+
+            if [ -f nginx/conf.d/default.conf ] && grep -q "location /seatBookingHub" nginx/conf.d/default.conf; then
+              sed -i 's|location /seatBookingHub|location /hubs/seatBooking|g' nginx/conf.d/default.conf
+              docker compose exec -T nginx nginx -s reload || docker compose restart nginx
+            fi
+
             docker image prune -f
             echo "==> Triển khai [${IMAGE_TAG}] hoàn tất thành công!"

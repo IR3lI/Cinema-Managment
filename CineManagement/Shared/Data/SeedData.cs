@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using CineManagement.Models;
@@ -6,6 +7,93 @@ namespace CineManagement.Data;
 
 public static class SeedData
 {
+    private static async Task<Dictionary<string, string>> GetExistingTableNamesAsync(ApplicationDbContext context)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (!context.Database.IsRelational())
+            return map;
+
+        var conn = context.Database.GetDbConnection();
+        var shouldClose = conn.State != ConnectionState.Open;
+        if (shouldClose)
+            await conn.OpenAsync();
+        try
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE();";
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                var name = reader.GetString(0);
+                map[name] = name;
+            }
+        }
+        finally
+        {
+            if (shouldClose)
+                await conn.CloseAsync();
+        }
+        return map;
+    }
+
+    private static string ResolveTableName(
+        Dictionary<string, string> existingTables,
+        ApplicationDbContext context,
+        Type entityType,
+        string fallbackName)
+    {
+        if (existingTables.TryGetValue(fallbackName, out var exact))
+            return exact;
+        var efName = context.Model.FindEntityType(entityType)?.GetTableName();
+        if (!string.IsNullOrEmpty(efName) && existingTables.TryGetValue(efName, out var matched))
+            return matched;
+        return efName ?? fallbackName;
+    }
+
+    private static async Task<string?> GetUserIdModifySqlAsync(ApplicationDbContext context, string bookingsTable)
+    {
+        if (!context.Database.IsRelational())
+            return null;
+
+        var conn = context.Database.GetDbConnection();
+        var shouldClose = conn.State != ConnectionState.Open;
+        if (shouldClose)
+            await conn.OpenAsync();
+        try
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = @"
+                SELECT COLUMN_TYPE, CHARACTER_SET_NAME, COLLATION_NAME, IS_NULLABLE
+                FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @tbl AND COLUMN_NAME = 'UserId'
+                LIMIT 1;";
+            var p = cmd.CreateParameter();
+            p.ParameterName = "@tbl";
+            p.Value = bookingsTable;
+            cmd.Parameters.Add(p);
+
+            using var reader = await cmd.ExecuteReaderAsync();
+            if (!await reader.ReadAsync())
+                return null;
+
+            var colType = reader.GetString(0);
+            var charset = reader.IsDBNull(1) ? null : reader.GetString(1);
+            var collation = reader.IsDBNull(2) ? null : reader.GetString(2);
+            var isNullable = reader.GetString(3);
+            if (string.Equals(isNullable, "YES", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            var csClause = !string.IsNullOrEmpty(charset) ? $" CHARACTER SET {charset}" : "";
+            var colClause = !string.IsNullOrEmpty(collation) ? $" COLLATE {collation}" : "";
+            return $"ALTER TABLE `{bookingsTable}` MODIFY COLUMN `UserId` {colType}{csClause}{colClause} NULL;";
+        }
+        finally
+        {
+            if (shouldClose)
+                await conn.CloseAsync();
+        }
+    }
+
     public static async Task InitializeAsync(IServiceProvider serviceProvider)
     {
         var roleManager = serviceProvider.GetRequiredService<RoleManager<IdentityRole>>();
@@ -14,10 +102,21 @@ public static class SeedData
 
         await context.Database.EnsureCreatedAsync();
 
+        // ── Resolve actual table casing (Linux MariaDB is case-sensitive: Bookings vs bookings) ──
+        var existingTables = await GetExistingTableNamesAsync(context);
+        var cinemasTable = ResolveTableName(existingTables, context, typeof(Cinema), "Cinemas");
+        var outboxTable = ResolveTableName(existingTables, context, typeof(OutboxMessage), "OutboxMessages");
+        var roomsTable = ResolveTableName(existingTables, context, typeof(ScreeningRoom), "ScreeningRooms");
+        var moviesTable = ResolveTableName(existingTables, context, typeof(Movie), "Movies");
+        var ticketsTable = ResolveTableName(existingTables, context, typeof(Ticket), "Tickets");
+        var bookingsTable = ResolveTableName(existingTables, context, typeof(Booking), "Bookings");
+        var showtimeSeatsTable = ResolveTableName(existingTables, context, typeof(ShowtimeSeat), "ShowtimeSeats");
+        var showtimesTable = ResolveTableName(existingTables, context, typeof(Showtime), "Showtimes");
+
         // ── Tự động nâng cấp Schema MariaDB cho Cinemas, OutboxMessages, Movies & Tickets ──
-        var ddlStatements = new[]
+        var ddlList = new List<string>
         {
-            @"CREATE TABLE IF NOT EXISTS `cinemas` (
+            $@"CREATE TABLE IF NOT EXISTS `{cinemasTable}` (
                 `CinemaId` int NOT NULL AUTO_INCREMENT,
                 `Code` varchar(30) NOT NULL,
                 `Name` varchar(150) NOT NULL,
@@ -33,7 +132,7 @@ public static class SeedData
                 UNIQUE INDEX `IX_cinemas_Code` (`Code`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
 
-            @"CREATE TABLE IF NOT EXISTS `outboxmessages` (
+            $@"CREATE TABLE IF NOT EXISTS `{outboxTable}` (
                 `Id` int NOT NULL AUTO_INCREMENT,
                 `Type` varchar(100) NOT NULL,
                 `Payload` longtext NOT NULL,
@@ -47,33 +146,43 @@ public static class SeedData
                 INDEX `IX_outboxmessages_ProcessedAt_RetryCount_NextAttemptAt` (`ProcessedAt`, `RetryCount`, `NextAttemptAt`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
 
-            "ALTER TABLE `screeningrooms` ADD COLUMN IF NOT EXISTS `CinemaId` int NULL;",
-            "ALTER TABLE `screeningrooms` ADD COLUMN IF NOT EXISTS `AisleRows` varchar(255) NULL;",
-            "ALTER TABLE `screeningrooms` ADD COLUMN IF NOT EXISTS `AisleCols` varchar(255) NULL;",
-            "ALTER TABLE `movies` ADD COLUMN IF NOT EXISTS `Country` varchar(100) NULL DEFAULT 'Mỹ';",
-            "ALTER TABLE `movies` ADD COLUMN IF NOT EXISTS `Format` varchar(50) NULL DEFAULT '2D';",
-            "ALTER TABLE `movies` ADD COLUMN IF NOT EXISTS `SubtitleType` varchar(100) NULL DEFAULT 'Phụ đề Việt';",
-            "ALTER TABLE `tickets` ADD COLUMN IF NOT EXISTS `IsPrinted` tinyint(1) NOT NULL DEFAULT 0;",
-            "ALTER TABLE `tickets` ADD COLUMN IF NOT EXISTS `PrintedAt` datetime(6) NULL;",
-            "ALTER TABLE `tickets` ADD COLUMN IF NOT EXISTS `PrintedByUserId` varchar(450) NULL;",
-            "ALTER TABLE `tickets` ADD COLUMN IF NOT EXISTS `ThermalReceiptCode` varchar(50) NULL;",
-            "ALTER TABLE `outboxmessages` ADD COLUMN IF NOT EXISTS `NextAttemptAt` datetime(6) NULL;",
-            "ALTER TABLE `bookings` MODIFY COLUMN `UserId` varchar(450) NULL;",
-            "ALTER TABLE `bookings` ADD COLUMN IF NOT EXISTS `SoldByStaffId` varchar(450) NULL;",
-            "CREATE INDEX IF NOT EXISTS `IX_outboxmessages_ProcessedAt_RetryCount_NextAttemptAt` ON `outboxmessages` (`ProcessedAt`, `RetryCount`, `NextAttemptAt`);",
-            "CREATE INDEX IF NOT EXISTS `IX_showtimeseats_Status_HoldExpiresAt` ON `showtimeseats` (`Status`, `HoldExpiresAt`);",
-            "CREATE INDEX IF NOT EXISTS `IX_showtimeseats_ShowtimeId_Status_HeldByUserId` ON `showtimeseats` (`ShowtimeId`, `Status`, `HeldByUserId`);",
-            "CREATE INDEX IF NOT EXISTS `IX_bookings_UserId_ShowtimeId_Status` ON `bookings` (`UserId`, `ShowtimeId`, `Status`);",
-            "CREATE INDEX IF NOT EXISTS `IX_bookings_UserId_BookingTime` ON `bookings` (`UserId`, `BookingTime`);",
-            "CREATE INDEX IF NOT EXISTS `IX_bookings_Status_BookingTime` ON `bookings` (`Status`, `BookingTime`);",
-            "CREATE INDEX IF NOT EXISTS `IX_bookings_BookingCode_Status` ON `bookings` (`BookingCode`, `Status`);",
-            "CREATE INDEX IF NOT EXISTS `IX_showtimes_MovieId_Status_StartTime` ON `showtimes` (`MovieId`, `Status`, `StartTime`);",
-            "CREATE INDEX IF NOT EXISTS `IX_showtimes_RoomId_StartTime` ON `showtimes` (`RoomId`, `StartTime`);"
+            $"ALTER TABLE `{roomsTable}` ADD COLUMN IF NOT EXISTS `CinemaId` int NULL;",
+            $"ALTER TABLE `{roomsTable}` ADD COLUMN IF NOT EXISTS `AisleRows` varchar(255) NULL;",
+            $"ALTER TABLE `{roomsTable}` ADD COLUMN IF NOT EXISTS `AisleCols` varchar(255) NULL;",
+            $"ALTER TABLE `{moviesTable}` ADD COLUMN IF NOT EXISTS `Country` varchar(100) NULL DEFAULT 'Mỹ';",
+            $"ALTER TABLE `{moviesTable}` ADD COLUMN IF NOT EXISTS `Format` varchar(50) NULL DEFAULT '2D';",
+            $"ALTER TABLE `{moviesTable}` ADD COLUMN IF NOT EXISTS `SubtitleType` varchar(100) NULL DEFAULT 'Phụ đề Việt';",
+            $"ALTER TABLE `{ticketsTable}` ADD COLUMN IF NOT EXISTS `IsPrinted` tinyint(1) NOT NULL DEFAULT 0;",
+            $"ALTER TABLE `{ticketsTable}` ADD COLUMN IF NOT EXISTS `PrintedAt` datetime(6) NULL;",
+            $"ALTER TABLE `{ticketsTable}` ADD COLUMN IF NOT EXISTS `PrintedByUserId` varchar(450) NULL;",
+            $"ALTER TABLE `{ticketsTable}` ADD COLUMN IF NOT EXISTS `ThermalReceiptCode` varchar(50) NULL;",
+            $"ALTER TABLE `{outboxTable}` ADD COLUMN IF NOT EXISTS `NextAttemptAt` datetime(6) NULL;",
+            $"ALTER TABLE `{bookingsTable}` ADD COLUMN IF NOT EXISTS `SoldByStaffId` varchar(450) NULL;",
+            $"CREATE INDEX IF NOT EXISTS `IX_outboxmessages_ProcessedAt_RetryCount_NextAttemptAt` ON `{outboxTable}` (`ProcessedAt`, `RetryCount`, `NextAttemptAt`);",
+            $"CREATE INDEX IF NOT EXISTS `IX_showtimeseats_Status_HoldExpiresAt` ON `{showtimeSeatsTable}` (`Status`, `HoldExpiresAt`);",
+            $"CREATE INDEX IF NOT EXISTS `IX_showtimeseats_ShowtimeId_Status_HeldByUserId` ON `{showtimeSeatsTable}` (`ShowtimeId`, `Status`, `HeldByUserId`);",
+            $"CREATE INDEX IF NOT EXISTS `IX_bookings_UserId_ShowtimeId_Status` ON `{bookingsTable}` (`UserId`, `ShowtimeId`, `Status`);",
+            $"CREATE INDEX IF NOT EXISTS `IX_bookings_UserId_BookingTime` ON `{bookingsTable}` (`UserId`, `BookingTime`);",
+            $"CREATE INDEX IF NOT EXISTS `IX_bookings_Status_BookingTime` ON `{bookingsTable}` (`Status`, `BookingTime`);",
+            $"CREATE INDEX IF NOT EXISTS `IX_bookings_BookingCode_Status` ON `{bookingsTable}` (`BookingCode`, `Status`);",
+            $"CREATE INDEX IF NOT EXISTS `IX_showtimes_MovieId_Status_StartTime` ON `{showtimesTable}` (`MovieId`, `Status`, `StartTime`);",
+            $"CREATE INDEX IF NOT EXISTS `IX_showtimes_RoomId_StartTime` ON `{showtimesTable}` (`RoomId`, `StartTime`);"
         };
 
-        foreach (var sql in ddlStatements)
+        var modifyUserIdSql = await GetUserIdModifySqlAsync(context, bookingsTable);
+        if (!string.IsNullOrEmpty(modifyUserIdSql))
+            ddlList.Insert(ddlList.Count - 9, modifyUserIdSql);
+
+        foreach (var sql in ddlList)
         {
-            try { await context.Database.ExecuteSqlRawAsync(sql); } catch { }
+            try
+            {
+                await context.Database.ExecuteSqlRawAsync(sql);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[SeedData DDL] {ex.Message} | SQL: {sql.Split('\n')[0]}");
+            }
         }
 
         // ── Roles ──────────────────────────────────────────────
