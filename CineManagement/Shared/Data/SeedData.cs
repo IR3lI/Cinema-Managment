@@ -7,11 +7,11 @@ namespace CineManagement.Data;
 
 public static class SeedData
 {
-    private static async Task<Dictionary<string, string>> GetExistingTableNamesAsync(ApplicationDbContext context)
+    private static async Task<HashSet<string>> GetExistingTableNamesAsync(ApplicationDbContext context)
     {
-        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var set = new HashSet<string>(StringComparer.Ordinal);
         if (!context.Database.IsRelational())
-            return map;
+            return set;
 
         var conn = context.Database.GetDbConnection();
         var shouldClose = conn.State != ConnectionState.Open;
@@ -24,8 +24,7 @@ public static class SeedData
             using var reader = await cmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {
-                var name = reader.GetString(0);
-                map[name] = name;
+                set.Add(reader.GetString(0));
             }
         }
         finally
@@ -33,21 +32,24 @@ public static class SeedData
             if (shouldClose)
                 await conn.CloseAsync();
         }
-        return map;
+        return set;
     }
 
     private static string ResolveTableName(
-        Dictionary<string, string> existingTables,
+        HashSet<string> existingTables,
         ApplicationDbContext context,
         Type entityType,
         string fallbackName)
     {
-        if (existingTables.TryGetValue(fallbackName, out var exact))
-            return exact;
         var efName = context.Model.FindEntityType(entityType)?.GetTableName();
-        if (!string.IsNullOrEmpty(efName) && existingTables.TryGetValue(efName, out var matched))
-            return matched;
-        return efName ?? fallbackName;
+        if (!string.IsNullOrEmpty(efName) && existingTables.Contains(efName))
+            return efName;
+        if (existingTables.Contains(fallbackName))
+            return fallbackName;
+        var caseInsensitive = existingTables.FirstOrDefault(t =>
+            string.Equals(t, efName ?? fallbackName, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(t, fallbackName, StringComparison.OrdinalIgnoreCase));
+        return caseInsensitive ?? efName ?? fallbackName;
     }
 
     private static async Task<string?> GetUserIdModifySqlAsync(ApplicationDbContext context, string bookingsTable)
