@@ -237,7 +237,6 @@ public class AccountController : Controller
         var roles = await _userManager.GetRolesAsync(user);
         vm.IsAdmin = roles.Contains("Admin");
         vm.IsStaff = roles.Contains("Staff") || vm.IsAdmin;
-        vm.RoleName = vm.IsAdmin ? "Quản trị viên" : (vm.IsStaff ? "Nhân viên quầy vé" : "Thành viên thân thiết");
         vm.Email = user.Email;
         vm.CreatedAt = user.CreatedAt;
         vm.AvatarUrl = user.AvatarUrl;
@@ -270,6 +269,17 @@ public class AccountController : Controller
         vm.TotalBookings = bookings.Count;
         vm.TotalSpent = bookings.Sum(b => b.FinalAmount);
         vm.TotalTickets = bookings.Sum(b => b.Tickets.Count);
+
+        if (vm.IsAdmin)
+            vm.RoleName = "Quản trị viên";
+        else if (vm.IsStaff)
+            vm.RoleName = "Nhân viên quầy vé";
+        else if (vm.TotalSpent >= 2_000_000m)
+            vm.RoleName = "Thành viên VIP";
+        else if (vm.TotalBookings >= 3 || vm.TotalSpent >= 500_000m)
+            vm.RoleName = "Thành viên thân thiết";
+        else
+            vm.RoleName = "Thành viên mới";
     }
 
     // ── Change Password ───────────────────────────────────────────────────────

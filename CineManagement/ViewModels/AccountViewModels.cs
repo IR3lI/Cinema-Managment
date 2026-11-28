@@ -6,17 +6,20 @@ namespace CineManagement.ViewModels;
 public class RegisterViewModel
 {
     [Required(ErrorMessage = "Họ tên không được để trống")]
-    [StringLength(100)]
+    [StringLength(100, ErrorMessage = "Họ tên tối đa 100 ký tự")]
     [Display(Name = "Họ và tên")]
     public string FullName { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Email không được để trống")]
+    [StringLength(100, ErrorMessage = "Email tối đa 100 ký tự")]
     [EmailAddress(ErrorMessage = "Email không hợp lệ")]
+    [RegularExpression(@"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", ErrorMessage = "Vui lòng nhập địa chỉ email hợp lệ (VD: ten@gmail.com)")]
     [Display(Name = "Email")]
     public string Email { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Số điện thoại không được để trống")]
-    [Phone(ErrorMessage = "Số điện thoại không hợp lệ")]
+    [StringLength(12, MinimumLength = 10, ErrorMessage = "Số điện thoại phải từ 10 đến 12 ký tự")]
+    [RegularExpression(@"^(0|\+84)(3|5|7|8|9)\d{8}$", ErrorMessage = "Số điện thoại Việt Nam không hợp lệ (VD: 0901234567)")]
     [Display(Name = "Số điện thoại")]
     public string PhoneNumber { get; set; } = string.Empty;
 
@@ -41,7 +44,9 @@ public class RegisterViewModel
 public class LoginViewModel
 {
     [Required(ErrorMessage = "Email không được để trống")]
+    [StringLength(100, ErrorMessage = "Email tối đa 100 ký tự")]
     [EmailAddress(ErrorMessage = "Email không hợp lệ")]
+    [RegularExpression(@"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", ErrorMessage = "Vui lòng nhập địa chỉ email hợp lệ")]
     [Display(Name = "Email")]
     public string Email { get; set; } = string.Empty;
 
@@ -60,14 +65,15 @@ public class LoginViewModel
 public class ProfileViewModel
 {
     [Required(ErrorMessage = "Họ tên không được để trống")]
-    [StringLength(100)]
+    [StringLength(100, ErrorMessage = "Họ tên tối đa 100 ký tự")]
     [Display(Name = "Họ và tên")]
     public string FullName { get; set; } = string.Empty;
 
     [Display(Name = "Email")]
     public string? Email { get; set; }
 
-    [Phone(ErrorMessage = "Số điện thoại không hợp lệ")]
+    [StringLength(12, MinimumLength = 10, ErrorMessage = "Số điện thoại phải từ 10 đến 12 ký tự")]
+    [RegularExpression(@"^(0|\+84)(3|5|7|8|9)\d{8}$", ErrorMessage = "Số điện thoại Việt Nam không hợp lệ (VD: 0901234567)")]
     [Display(Name = "Số điện thoại")]
     public string? PhoneNumber { get; set; }
 
@@ -75,7 +81,7 @@ public class ProfileViewModel
     [DataType(DataType.Date)]
     public DateTime? DateOfBirth { get; set; }
 
-    [StringLength(500)]
+    [StringLength(500, ErrorMessage = "Địa chỉ tối đa 500 ký tự")]
     [Display(Name = "Địa chỉ")]
     public string? Address { get; set; }
 

@@ -57,8 +57,11 @@
 
             <!-- Desktop Menu -->
             <nav class="hidden md:flex items-center gap-7 text-sm font-semibold text-stone-600">
-                <a asp-controller="Home" asp-action="Index" class="hover:text-emerald-700 transition-colors flex items-center gap-1.5">
+                <a asp-controller="Home" asp-action="Index" asp-route-status="NowShowing" class="hover:text-emerald-700 transition-colors flex items-center gap-1.5">
                     <i class="ph ph-film-reel text-base"></i> Phim đang chiếu
+                </a>
+                <a asp-controller="Home" asp-action="Index" asp-route-status="ComingSoon" class="hover:text-emerald-700 transition-colors flex items-center gap-1.5">
+                    <i class="ph ph-calendar-star text-base"></i> Phim sắp chiếu
                 </a>
                 
                 <div class="h-4 w-px bg-stone-300"></div>

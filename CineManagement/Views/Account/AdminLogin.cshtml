@@ -63,7 +63,7 @@
 
                 @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
                 {
-                    <div asp-validation-summary="ModelOnly" class="rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-sm text-red-400 flex items-start gap-2.5">
+                    <div class="rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-sm text-red-400 flex items-start gap-2.5" role="alert">
                         <i class="ph-bold ph-warning-circle text-lg shrink-0 mt-0.5"></i>
                         <div>@Html.ValidationSummary(true)</div>
                     </div>

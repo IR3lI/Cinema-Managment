@@ -4,6 +4,7 @@ using CineManagement.Data;
 using CineManagement.Hubs;
 using CineManagement.Models;
 using CineManagement.Services;
+using CineManagement.Shared.Identity;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
@@ -116,6 +117,7 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     options.Password.RequiredLength = 6;
 })
 .AddEntityFrameworkStores<ApplicationDbContext>()
+.AddErrorDescriber<VietnameseIdentityErrorDescriber>()
 .AddDefaultTokenProviders();
 
 // ── Cookie paths ─────────────────────────────────────────────────────────────

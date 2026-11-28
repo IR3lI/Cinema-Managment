@@ -60,7 +60,7 @@
                         {
                             <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 border border-amber-200 text-amber-800 shadow-2xs">
                                 <i class="ph-fill ph-seal-check text-amber-600"></i>
-                                Thành viên thân thiết
+                                @Model.RoleName
                             </span>
                         }
                     </div>
@@ -400,9 +400,9 @@
                                 <div class="absolute inset-y-0 left-3.5 flex items-center pointer-events-none text-stone-400">
                                     <i class="ph ph-phone text-base"></i>
                                 </div>
-                                <input asp-for="PhoneNumber" 
+                                <input asp-for="PhoneNumber" type="tel" maxlength="12" inputmode="numeric"
                                        class="w-full rounded-xl border border-stone-300 bg-white pl-10 pr-4 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600 shadow-2xs transition-all font-medium" 
-                                       placeholder="0912 345 678" />
+                                       placeholder="0912345678" />
                             </div>
                             <span asp-validation-for="PhoneNumber" class="text-xs text-rose-600 font-medium"></span>
                         </div>
