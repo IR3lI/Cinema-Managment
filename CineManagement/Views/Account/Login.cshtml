@@ -23,7 +23,7 @@
                 
                 @if (!ViewData.ModelState.IsValid && ViewData.ModelState[string.Empty]?.Errors.Count > 0)
                 {
-                    <div asp-validation-summary="ModelOnly" class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 flex items-start gap-2">
+                    <div class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 flex items-start gap-2" role="alert">
                         <i class="ph-bold ph-warning-circle text-base shrink-0 mt-0.5"></i>
                         <div>@Html.ValidationSummary(true)</div>
                     </div>
@@ -82,10 +82,6 @@
                         Tạo tài khoản mới
                     </a>
                 </p>
-                <div class="flex items-center justify-center gap-1.5 text-stone-400 text-[11px] pt-1">
-                    <i class="ph ph-shield-check text-sm text-emerald-600"></i>
-                    <span>Tài khoản Demo Khách: <strong class="text-stone-600">customer@cinema.com</strong> / <strong class="text-stone-600">Customer@123</strong></span>
-                </div>
             </div>
         </div>
     </div>
