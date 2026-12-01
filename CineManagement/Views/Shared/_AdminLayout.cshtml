@@ -47,6 +47,7 @@
             font-variant-numeric: tabular-nums;
             letter-spacing: -0.02em;
         }
+        .min-w-0 { min-width: 0 !important; }
 
         /* Skip to main content (Keyboard Accessibility) */
         .skip-link {
@@ -112,6 +113,9 @@
         }
 
         .sidebar-nav {
+            flex-wrap: nowrap !important;
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
             scrollbar-width: thin;
             scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
             padding-bottom: 1rem;
@@ -300,7 +304,7 @@
             </button>
         </div>
 
-        <nav class="nav flex-column mt-2 flex-grow-1 overflow-auto sidebar-nav" style="min-height: 0;" aria-label="Danh mục chức năng">
+        <nav class="nav flex-column flex-nowrap mt-2 flex-grow-1 overflow-y-auto overflow-x-hidden sidebar-nav" style="min-height: 0;" aria-label="Danh mục chức năng">
             @if (User.IsInRole("Admin"))
             {
                 <div class="sidebar-section-label">Thống kê &amp; Giám sát</div>
