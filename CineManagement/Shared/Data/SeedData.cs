@@ -1493,131 +1493,274 @@ public static class SeedData
         await EnsureUpcomingDemoShowtimesAndTestBookingsAsync(context);
     }
 
+    private static string Truncate(string value, int maxLength) =>
+        value.Length <= maxLength ? value : value[..maxLength];
+
     /// <summary>
-    /// Đảm bảo luôn có đầy đủ suất chiếu demo cho hôm nay và 5 ngày tới,
+    /// Xây dựng danh sách suất chiếu sắp tới cho toàn bộ phim đang chiếu (NowShowing)
+    /// sao cho mỗi phim có ít nhất <paramref name="minUpcomingPerMovie"/> suất chiếu,
+    /// phân bổ đều qua các ngày và không trùng khung giờ trong cùng phòng.
+    /// </summary>
+    public static List<Showtime> BuildUpcomingShowtimesForNowShowingMovies(
+        IReadOnlyList<Movie> nowShowingMovies,
+        IReadOnlyList<ScreeningRoom> rooms,
+        IReadOnlyList<Showtime> existingShowtimes,
+        DateTime now,
+        int daysAhead = 7,
+        int minUpcomingPerMovie = 8)
+    {
+        var activeMovies = nowShowingMovies
+            .Where(m => m.IsActive && m.Status == MovieStatus.NowShowing)
+            .OrderBy(m => m.MovieId)
+            .ToList();
+
+        var activeRooms = rooms
+            .Where(r => r.IsActive)
+            .OrderBy(r => r.RoomId)
+            .ToList();
+
+        if (!activeMovies.Any() || !activeRooms.Any() || daysAhead <= 0 || minUpcomingPerMovie <= 0)
+            return new List<Showtime>();
+
+        var prices = new Dictionary<int, decimal>(activeRooms.Count);
+        foreach (var rm in activeRooms)
+        {
+            if (rm.RoomType == RoomType.IMAX || rm.RoomName.Contains("IMAX", StringComparison.OrdinalIgnoreCase))
+                prices[rm.RoomId] = 180000m;
+            else if (rm.RoomType == RoomType.VIP || rm.RoomName.Contains("VIP", StringComparison.OrdinalIgnoreCase))
+                prices[rm.RoomId] = 130000m;
+            else if (rm.RoomType == RoomType.Standard || rm.RoomName.Contains("Standard", StringComparison.OrdinalIgnoreCase))
+                prices[rm.RoomId] = 90000m;
+            else
+                prices[rm.RoomId] = 100000m;
+        }
+
+        var occupiedByRoom = new Dictionary<int, List<(DateTime Start, DateTime End)>>();
+        var totalUpcoming = activeMovies.ToDictionary(m => m.MovieId, _ => 0);
+        var dayCount = new Dictionary<(int MovieId, DateTime Date), int>();
+
+        foreach (var s in existingShowtimes)
+        {
+            if (s.Status == ShowtimeStatus.Canceled) continue;
+
+            var existingEnd = s.EndTime ?? s.StartTime.AddMinutes(135);
+            if (!occupiedByRoom.TryGetValue(s.RoomId, out var list))
+            {
+                list = new List<(DateTime Start, DateTime End)>();
+                occupiedByRoom[s.RoomId] = list;
+            }
+            list.Add((s.StartTime, existingEnd));
+
+            if (s.StartTime >= now && s.Status == ShowtimeStatus.Available && totalUpcoming.ContainsKey(s.MovieId))
+            {
+                totalUpcoming[s.MovieId]++;
+                var key = (s.MovieId, s.StartTime.Date);
+                dayCount[key] = dayCount.GetValueOrDefault(key) + 1;
+            }
+        }
+
+        if (activeMovies.All(m => totalUpcoming[m.MovieId] >= minUpcomingPerMovie))
+            return new List<Showtime>();
+
+        var newShowtimes = new List<Showtime>();
+        var baseDate = now.Date;
+
+        for (int dayOffset = 0; dayOffset < daysAhead; dayOffset++)
+        {
+            var curDate = baseDate.AddDays(dayOffset);
+            double[] timeSlots = dayOffset == 0
+                ? new[] { 9.5, 11.5, 13.5, 15.75, 18.0, 20.25, 22.0 }
+                : new[] { 9.0, 11.25, 13.5, 15.75, 18.0, 20.25, 22.0 };
+
+            foreach (var hour in timeSlots)
+            {
+                foreach (var room in activeRooms)
+                {
+                    var startTime = curDate.AddHours(hour);
+                    if (startTime < now.AddMinutes(15)) continue;
+
+                    var candidate = activeMovies
+                        .Where(m => totalUpcoming[m.MovieId] < minUpcomingPerMovie)
+                        .OrderBy(m => dayCount.GetValueOrDefault((m.MovieId, curDate)))
+                        .ThenBy(m => totalUpcoming[m.MovieId])
+                        .ThenBy(m => m.MovieId)
+                        .FirstOrDefault();
+
+                    if (candidate == null)
+                        return newShowtimes;
+
+                    var endTime = startTime.AddMinutes(Math.Max(candidate.Duration, 60) + 15);
+
+                    if (occupiedByRoom.TryGetValue(room.RoomId, out var intervals) &&
+                        intervals.Any(iv => iv.Start < endTime && iv.End > startTime))
+                    {
+                        continue;
+                    }
+
+                    bool isImaxRoom = room.RoomType == RoomType.IMAX ||
+                                      room.RoomName.Contains("IMAX", StringComparison.OrdinalIgnoreCase);
+                    string rawFormat = isImaxRoom
+                        ? "IMAX"
+                        : (string.IsNullOrWhiteSpace(candidate.Format) ? "2D" : candidate.Format);
+                    string rawSubtitle = string.IsNullOrWhiteSpace(candidate.SubtitleType)
+                        ? (string.IsNullOrWhiteSpace(candidate.Language) ? "Phụ đề Việt" : candidate.Language)
+                        : candidate.SubtitleType;
+                    string rawNotes = $"Suất chiếu {candidate.Title} tại {room.Cinema?.Name ?? room.RoomName}";
+
+                    newShowtimes.Add(new Showtime
+                    {
+                        MovieId = candidate.MovieId,
+                        RoomId = room.RoomId,
+                        StartTime = startTime,
+                        EndTime = endTime,
+                        TicketPrice = prices.GetValueOrDefault(room.RoomId, 90000m),
+                        Format = Truncate(rawFormat, 20),
+                        SubtitleType = Truncate(rawSubtitle, 50),
+                        Status = ShowtimeStatus.Available,
+                        Notes = Truncate(rawNotes, 500)
+                    });
+
+                    if (!occupiedByRoom.TryGetValue(room.RoomId, out intervals))
+                    {
+                        intervals = new List<(DateTime Start, DateTime End)>();
+                        occupiedByRoom[room.RoomId] = intervals;
+                    }
+                    intervals.Add((startTime, endTime));
+
+                    totalUpcoming[candidate.MovieId]++;
+                    var dayKey = (candidate.MovieId, curDate);
+                    dayCount[dayKey] = dayCount.GetValueOrDefault(dayKey) + 1;
+                }
+            }
+        }
+
+        return newShowtimes;
+    }
+
+    /// <summary>
+    /// Sinh đầy đủ ShowtimeSeats cho danh sách suất chiếu đã lưu (tránh trùng lặp).
+    /// </summary>
+    public static async Task EnsureShowtimeSeatsAsync(
+        ApplicationDbContext context,
+        IReadOnlyCollection<Showtime> showtimes)
+    {
+        if (showtimes == null || showtimes.Count == 0) return;
+
+        var showtimeIds = showtimes
+            .Where(s => s.ShowtimeId > 0)
+            .Select(s => s.ShowtimeId)
+            .Distinct()
+            .ToList();
+        if (!showtimeIds.Any()) return;
+
+        var existingSeatShowtimeIds = await context.ShowtimeSeats
+            .Where(ss => showtimeIds.Contains(ss.ShowtimeId))
+            .Select(ss => ss.ShowtimeId)
+            .Distinct()
+            .ToListAsync();
+        var existingSet = existingSeatShowtimeIds.ToHashSet();
+
+        var targetShowtimes = showtimes
+            .Where(s => s.ShowtimeId > 0 && !existingSet.Contains(s.ShowtimeId))
+            .ToList();
+        if (!targetShowtimes.Any()) return;
+
+        var roomIds = targetShowtimes.Select(s => s.RoomId).Distinct().ToList();
+        var activeSeats = await context.Seats
+            .Where(s => s.IsActive && roomIds.Contains(s.RoomId))
+            .Include(s => s.SeatType)
+            .ToListAsync();
+        var seatsByRoom = activeSeats.GroupBy(s => s.RoomId).ToDictionary(g => g.Key, g => g.ToList());
+
+        var newSeatsList = new List<ShowtimeSeat>();
+        foreach (var st in targetShowtimes)
+        {
+            if (seatsByRoom.TryGetValue(st.RoomId, out var rSeats))
+            {
+                foreach (var seat in rSeats)
+                {
+                    decimal surcharge = seat.SeatType?.Surcharge ??
+                        (seat.SeatTypeLegacy == SeatTypeEnum.VIP ? 20000m :
+                         seat.SeatTypeLegacy == SeatTypeEnum.Couple ? 50000m : 0m);
+
+                    newSeatsList.Add(new ShowtimeSeat
+                    {
+                        ShowtimeId = st.ShowtimeId,
+                        SeatId = seat.SeatId,
+                        SeatTypeId = seat.SeatTypeId,
+                        Price = st.TicketPrice + surcharge,
+                        Status = ShowtimeSeatStatus.Available,
+                        Version = 1,
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+            }
+        }
+
+        if (newSeatsList.Any())
+        {
+            context.ShowtimeSeats.AddRange(newSeatsList);
+            await context.SaveChangesAsync();
+        }
+    }
+
+    /// <summary>
+    /// Đảm bảo tất cả các phim đang chiếu (NowShowing) đều có suất chiếu sắp tới kèm sơ đồ ghế.
+    /// </summary>
+    public static async Task<int> EnsureShowtimesForNowShowingMoviesAsync(
+        ApplicationDbContext context,
+        int daysAhead = 7,
+        int minUpcomingPerMovie = 8)
+    {
+        var now = DateTime.Now;
+        var today = now.Date;
+
+        var nowShowingMovies = await context.Movies
+            .Where(m => m.IsActive && m.Status == MovieStatus.NowShowing)
+            .OrderBy(m => m.MovieId)
+            .ToListAsync();
+
+        var rooms = await context.ScreeningRooms
+            .Include(r => r.Cinema)
+            .Where(r => r.IsActive)
+            .OrderBy(r => r.RoomId)
+            .ToListAsync();
+
+        if (!nowShowingMovies.Any() || !rooms.Any())
+            return 0;
+
+        var existingShowtimes = await context.Showtimes
+            .Where(s => s.StartTime >= today && s.Status != ShowtimeStatus.Canceled)
+            .ToListAsync();
+
+        var newShowtimes = BuildUpcomingShowtimesForNowShowingMovies(
+            nowShowingMovies,
+            rooms,
+            existingShowtimes,
+            now,
+            daysAhead,
+            minUpcomingPerMovie);
+
+        if (!newShowtimes.Any())
+            return 0;
+
+        context.Showtimes.AddRange(newShowtimes);
+        await context.SaveChangesAsync();
+
+        await EnsureShowtimeSeatsAsync(context, newShowtimes);
+        return newShowtimes.Count;
+    }
+
+    /// <summary>
+    /// Đảm bảo luôn có đầy đủ suất chiếu demo cho hôm nay và 6 ngày tới,
     /// đồng thời chuẩn bị sẵn các đơn hàng mẫu để kiểm thử Quầy POS / Quét QR / In vé nhiệt.
     /// </summary>
     public static async Task EnsureUpcomingDemoShowtimesAndTestBookingsAsync(ApplicationDbContext context)
     {
         var now = DateTime.Now;
-        var today = DateTime.Today;
 
-        // 1. Kiểm tra số lượng suất chiếu sắp tới (từ hôm nay trở đi)
-        int upcomingShowtimesCount = await context.Showtimes
-            .CountAsync(s => s.StartTime >= now && s.Status == ShowtimeStatus.Available);
-
-        var movies = await context.Movies.Where(m => m.IsActive).OrderBy(m => m.MovieId).ToListAsync();
-        var rooms = await context.ScreeningRooms.Include(r => r.Cinema).Where(r => r.IsActive).OrderBy(r => r.RoomId).ToListAsync();
-
-        if (movies.Any() && rooms.Any() && upcomingShowtimesCount < 40)
-        {
-            var prices = new Dictionary<int, decimal>();
-            foreach (var rm in rooms)
-            {
-                if (rm.RoomName.Contains("Standard", StringComparison.OrdinalIgnoreCase)) prices[rm.RoomId] = 90000m;
-                else if (rm.RoomName.Contains("VIP", StringComparison.OrdinalIgnoreCase)) prices[rm.RoomId] = 130000m;
-                else if (rm.RoomName.Contains("IMAX", StringComparison.OrdinalIgnoreCase)) prices[rm.RoomId] = 180000m;
-                else prices[rm.RoomId] = 100000m;
-            }
-
-            var newShowtimes = new List<Showtime>();
-            int movieIdx = 0;
-
-            // Lập lịch từ Hôm nay (ngày 0) đến 5 ngày tiếp theo
-            for (int dayOffset = 0; dayOffset <= 5; dayOffset++)
-            {
-                var curDate = today.AddDays(dayOffset);
-
-                // Khung giờ chiếu trong ngày
-                double[] timeSlots;
-                if (dayOffset == 0)
-                {
-                    // Hôm nay: Các suất chiếu thuận tiện từ trưa/chiều/tối
-                    timeSlots = new[] { 10.75, 11.5, 13.5, 15.25, 17.0, 18.75, 20.5, 22.25 };
-                }
-                else
-                {
-                    // Các ngày tới: Các khung giờ chuẩn sáng/trưa/chiều/tối
-                    timeSlots = new[] { 9.5, 11.5, 13.5, 15.5, 17.5, 19.5, 21.5 };
-                }
-
-                foreach (var room in rooms)
-                {
-                    foreach (var hour in timeSlots)
-                    {
-                        var startTime = curDate.AddHours(hour);
-                        if (startTime < now.AddMinutes(15)) continue; // Bỏ qua nếu đã qua
-
-                        // Kiểm tra xem phòng này đã có suất chiếu gần giờ này chưa
-                        bool slotTaken = await context.Showtimes.AnyAsync(s => 
-                            s.RoomId == room.RoomId && 
-                            s.StartTime >= startTime.AddMinutes(-45) && 
-                            s.StartTime <= startTime.AddMinutes(45));
-
-                        if (slotTaken) continue;
-
-                        var movie = movies[movieIdx % movies.Count];
-                        movieIdx++;
-
-                        newShowtimes.Add(new Showtime
-                        {
-                            MovieId = movie.MovieId,
-                            RoomId = room.RoomId,
-                            StartTime = startTime,
-                            EndTime = startTime.AddMinutes(movie.Duration + 15),
-                            TicketPrice = prices.GetValueOrDefault(room.RoomId, 90000m),
-                            Format = room.RoomName.Contains("IMAX", StringComparison.OrdinalIgnoreCase) ? "IMAX" : (movie.Format ?? "2D"),
-                            SubtitleType = movie.SubtitleType ?? "Phụ đề Việt",
-                            Status = ShowtimeStatus.Available,
-                            Notes = $"Suất chiếu {movie.Title} tại {room.Cinema?.Name ?? room.RoomName}"
-                        });
-                    }
-                }
-            }
-
-            if (newShowtimes.Any())
-            {
-                context.Showtimes.AddRange(newShowtimes);
-                await context.SaveChangesAsync();
-
-                // Sinh ShowtimeSeats cho toàn bộ suất chiếu mới
-                var allActiveSeats = await context.Seats
-                    .Where(s => s.IsActive)
-                    .Include(s => s.SeatType)
-                    .ToListAsync();
-                var seatsByRoom = allActiveSeats.GroupBy(s => s.RoomId).ToDictionary(g => g.Key, g => g.ToList());
-
-                var newSeatsList = new List<ShowtimeSeat>();
-                foreach (var st in newShowtimes)
-                {
-                    if (seatsByRoom.TryGetValue(st.RoomId, out var rSeats))
-                    {
-                        foreach (var seat in rSeats)
-                        {
-                            decimal surcharge = seat.SeatType?.Surcharge ?? 
-                                (seat.SeatTypeLegacy == SeatTypeEnum.VIP ? 15000m : seat.SeatTypeLegacy == SeatTypeEnum.Couple ? 40000m : 0m);
-
-                            newSeatsList.Add(new ShowtimeSeat
-                            {
-                                ShowtimeId = st.ShowtimeId,
-                                SeatId = seat.SeatId,
-                                SeatTypeId = seat.SeatTypeId,
-                                Price = st.TicketPrice + surcharge,
-                                Status = ShowtimeSeatStatus.Available,
-                                Version = 1,
-                                CreatedAt = DateTime.UtcNow
-                            });
-                        }
-                    }
-                }
-
-                if (newSeatsList.Any())
-                {
-                    context.ShowtimeSeats.AddRange(newSeatsList);
-                    await context.SaveChangesAsync();
-                }
-            }
-        }
+        // 1. Đảm bảo tất cả phim đang chiếu (NowShowing) đều có đủ suất chiếu sắp tới
+        await EnsureShowtimesForNowShowingMoviesAsync(context, daysAhead: 7, minUpcomingPerMovie: 8);
 
         // 2. Tạo sẵn 3 đơn hàng mẫu đặc biệt để test ngay trên Quầy POS (/Counter):
         var staffUser = await context.Users.FirstOrDefaultAsync(u => u.Email == "staff@cinema.com");

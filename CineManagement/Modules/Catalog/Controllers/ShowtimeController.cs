@@ -79,8 +79,25 @@ public class ShowtimeController : Controller
 
         _context.Showtimes.Add(showtime);
         await _context.SaveChangesAsync();
+        await SeedData.EnsureShowtimeSeatsAsync(_context, new[] { showtime });
 
         TempData["Success"] = "Thêm lịch chiếu thành công!";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> GenerateForNowShowing(int days = 7)
+    {
+        var added = await SeedData.EnsureShowtimesForNowShowingMoviesAsync(
+            _context,
+            daysAhead: Math.Clamp(days, 1, 14),
+            minUpcomingPerMovie: 8);
+
+        TempData["Success"] = added > 0
+            ? $"Đã tự động thêm {added} suất chiếu mới (kèm sơ đồ ghế) cho các phim đang chiếu!"
+            : "Tất cả phim đang chiếu đã có đủ suất chiếu sắp tới.";
+
         return RedirectToAction(nameof(Index));
     }
 
