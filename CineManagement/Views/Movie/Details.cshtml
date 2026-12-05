@@ -69,9 +69,9 @@
 
             <p class="text-muted">@(Model.Description ?? "Chưa có mô tả.")</p>
 
-            @if (!string.IsNullOrEmpty(Model.TrailerUrl))
+            @if (YouTubeHelper.IsSafeHttpUrl(Model.TrailerUrl))
             {
-                <a href="@Model.TrailerUrl" target="_blank" class="btn btn-danger btn-sm me-2">
+                <a href="@Model.TrailerUrl" target="_blank" rel="noopener noreferrer" class="btn btn-danger btn-sm me-2">
                     <i class="bi bi-youtube me-1"></i>Xem trailer
                 </a>
             }
