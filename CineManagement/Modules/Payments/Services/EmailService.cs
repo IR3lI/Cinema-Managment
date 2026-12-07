@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Mail;
+using System.Net.Mime;
 using System.Text;
 using System.Text.Encodings.Web;
 using CineManagement.Common;
@@ -8,6 +9,7 @@ using CineManagement.DTOs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using QRCoder;
 
 namespace CineManagement.Services;
 
@@ -52,7 +54,7 @@ public sealed class EmailService : IEmailService
             var booking = await db.Bookings
                 .AsNoTracking()
                 .Include(b => b.Showtime).ThenInclude(s => s!.Movie)
-                .Include(b => b.Showtime).ThenInclude(s => s!.Room)
+                .Include(b => b.Showtime).ThenInclude(s => s!.Room).ThenInclude(r => r!.Cinema)
                 .Include(b => b.Tickets)
                 .Include(b => b.User)
                 .FirstOrDefaultAsync(b => b.BookingId == bookingId, cancellationToken);
@@ -75,7 +77,7 @@ public sealed class EmailService : IEmailService
                 BookingId = booking.BookingId,
                 BookingCode = booking.BookingCode,
                 MovieTitle = booking.Showtime?.Movie?.Title ?? "Phim chiếu rạp",
-                CinemaName = _options.CinemaName ?? "CineStar Cinema",
+                CinemaName = booking.Showtime?.Room?.Cinema?.Name ?? _options.CinemaName ?? "CineStar Cinema",
                 RoomName = booking.Showtime?.Room?.RoomName ?? "Phòng chiếu",
                 StartTime = booking.Showtime?.StartTime ?? DateTime.Now,
                 FinalAmount = booking.FinalAmount,
@@ -108,16 +110,7 @@ public sealed class EmailService : IEmailService
             throw new InvalidOperationException("Chưa cấu hình đầy đủ SMTP Gmail trong appsettings.json.");
         }
 
-        using var message = new MailMessage
-        {
-            From = new MailAddress(_options.FromEmail, _options.FromName),
-            Subject = $"Vé điện tử {orderDetails.BookingCode} - {orderDetails.MovieTitle}",
-            Body = BuildTicketHtml(orderDetails),
-            IsBodyHtml = true,
-            BodyEncoding = Encoding.UTF8,
-            SubjectEncoding = Encoding.UTF8
-        };
-        message.To.Add(new MailAddress(toEmail));
+        using var message = BuildTicketMailMessage(_options.FromEmail, _options.FromName, toEmail, orderDetails);
 
         using var client = new SmtpClient(_options.Host, _options.Port)
         {
@@ -131,12 +124,48 @@ public sealed class EmailService : IEmailService
         _logger.LogInformation("Sent e-ticket for booking {BookingCode} to {Email}.", orderDetails.BookingCode, toEmail);
     }
 
-    private static string BuildTicketHtml(OrderResponseDto order)
+    public static MailMessage BuildTicketMailMessage(
+        string fromEmail,
+        string fromName,
+        string toEmail,
+        OrderResponseDto orderDetails)
+    {
+        const string qrContentId = "booking-qr";
+
+        using var generator = new QRCodeGenerator();
+        using var qrData = generator.CreateQrCode(orderDetails.BookingCode, QRCodeGenerator.ECCLevel.Q);
+        var qrPng = new PngByteQRCode(qrData);
+        var qrBytes = qrPng.GetGraphic(10, drawQuietZones: true);
+
+        var html = BuildTicketHtml(orderDetails, $"cid:{qrContentId}");
+        var message = new MailMessage
+        {
+            From = new MailAddress(fromEmail, fromName),
+            Subject = $"Vé điện tử {orderDetails.BookingCode} - {orderDetails.MovieTitle}",
+            IsBodyHtml = true,
+            BodyEncoding = Encoding.UTF8,
+            SubjectEncoding = Encoding.UTF8
+        };
+        message.To.Add(new MailAddress(toEmail));
+
+        var htmlView = AlternateView.CreateAlternateViewFromString(html, Encoding.UTF8, MediaTypeNames.Text.Html);
+        var qrResource = new LinkedResource(new MemoryStream(qrBytes), MediaTypeNames.Image.Png)
+        {
+            ContentId = qrContentId,
+            TransferEncoding = TransferEncoding.Base64
+        };
+        qrResource.ContentType.Name = $"{orderDetails.BookingCode}.png";
+        htmlView.LinkedResources.Add(qrResource);
+        message.AlternateViews.Add(htmlView);
+
+        return message;
+    }
+
+    private static string BuildTicketHtml(OrderResponseDto order, string qrSrc)
     {
         static string Encode(string? value) => HtmlEncoder.Default.Encode(value ?? string.Empty);
 
         var seatList = string.Join(", ", order.Tickets.Select(t => t.SeatCode));
-        var qrUrl = $"https://api.qrserver.com/v1/create-qr-code/?size=220x220&data={Uri.EscapeDataString(order.BookingCode)}";
 
         var ticketCardHtml = $"""
             <div style="background-color:#1c1917;border:2px solid #059669;border-radius:16px;padding:22px 18px;margin-bottom:18px;text-align:center;">
@@ -144,7 +173,7 @@ public sealed class EmailService : IEmailService
                     GHẾ: {Encode(seatList)} ({order.Tickets.Count} VÉ)
                 </div>
                 <div style="background-color:#ffffff;padding:12px;border-radius:14px;display:inline-block;margin:0 auto 12px;box-shadow:0 4px 14px rgba(0,0,0,0.45);">
-                    <img src="{qrUrl}" alt="QR {Encode(order.BookingCode)}" width="170" height="170" style="display:block;border:0;outline:none;" />
+                    <img src="{Encode(qrSrc)}" alt="QR {Encode(order.BookingCode)}" width="170" height="170" style="display:block;border:0;outline:none;" />
                 </div>
                 <div style="font-family:Consolas,monospace,sans-serif;font-size:18px;font-weight:900;color:#34d399;letter-spacing:3px;">
                     {Encode(order.BookingCode)}

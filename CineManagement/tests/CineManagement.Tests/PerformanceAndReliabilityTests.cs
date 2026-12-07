@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
+using System.Net.Mime;
 using CineManagement.Data;
 using CineManagement.DTOs;
 using CineManagement.Hubs;
@@ -35,6 +36,48 @@ public class PerformanceAndReliabilityTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.SendTicketEmailAsync("customer@example.com", new OrderResponseDto { BookingCode = "BK2611250001" }));
+    }
+
+    [Fact]
+    public void EmailService_BuildTicketMailMessage_ShouldEmbedLocalPngQrViaCid()
+    {
+        var order = new OrderResponseDto
+        {
+            BookingId = 1,
+            BookingCode = "BK2612081540",
+            MovieTitle = "Mai",
+            CinemaName = "CineStar Cinema",
+            RoomName = "Phòng 1 - Standard",
+            StartTime = new DateTime(2026, 12, 8, 21, 0, 0),
+            FinalAmount = 348000m,
+            Tickets =
+            [
+                new TicketEmailDto { TicketId = 1, TicketCode = "TK1", SeatCode = "E8" },
+                new TicketEmailDto { TicketId = 2, TicketCode = "TK2", SeatCode = "E9" }
+            ]
+        };
+
+        using var message = EmailService.BuildTicketMailMessage(
+            "noreply@cinema.com",
+            "CineStar Cinema",
+            "customer@example.com",
+            order);
+
+        var htmlView = Assert.Single(message.AlternateViews, v => v.ContentType.MediaType == MediaTypeNames.Text.Html);
+        using var reader = new StreamReader(htmlView.ContentStream);
+        var html = reader.ReadToEnd();
+
+        Assert.Contains("cid:booking-qr", html);
+        Assert.DoesNotContain("api.qrserver.com", html);
+
+        var qrResource = Assert.Single(htmlView.LinkedResources, r => r.ContentId == "booking-qr");
+        Assert.Equal(MediaTypeNames.Image.Png, qrResource.ContentType.MediaType);
+
+        var header = new byte[4];
+        qrResource.ContentStream.Position = 0;
+        var read = qrResource.ContentStream.Read(header, 0, header.Length);
+        Assert.Equal(4, read);
+        Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, header);
     }
 
     [Theory]
