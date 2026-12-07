@@ -57,11 +57,8 @@
                         </div>
                     </div>
                     <div class="card-footer bg-transparent border-0 d-flex gap-2">
-                        <a asp-action="Details" asp-route-id="@room.RoomId" class="btn btn-sm btn-outline-info flex-fill" title="Xem sơ đồ 2D">
-                            <i class="bi bi-grid-3x3 me-1"></i>Sơ đồ ghế
-                        </a>
-                        <a asp-action="LayoutBuilder" asp-route-id="@room.RoomId" class="btn btn-sm btn-outline-success" title="Studio Thiết Kế Sơ Đồ Lưới">
-                            <i class="bi bi-grid-3x3-gap-fill me-1"></i>Studio
+                        <a asp-action="LayoutBuilder" asp-route-id="@room.RoomId" class="btn btn-sm btn-outline-success flex-fill" title="Sơ đồ ghế">
+                            <i class="bi bi-grid-3x3-gap-fill me-1"></i>Sơ đồ ghế
                         </a>
                         <a asp-action="Edit" asp-route-id="@room.RoomId" class="btn btn-sm btn-outline-primary" title="Sửa thông số">
                             <i class="bi bi-pencil"></i>

@@ -318,11 +318,6 @@
                    asp-controller="Admin" asp-action="Reports">
                     <i class="bi bi-graph-up-arrow"></i><span>Báo cáo &amp; Doanh thu</span>
                 </a>
-                <a class="nav-link @(IsNavActive("Admin", "Outbox") ? "active" : "")"
-                   aria-current="@(IsNavActive("Admin", "Outbox") ? "page" : null)"
-                   asp-controller="Admin" asp-action="Outbox">
-                    <i class="bi bi-envelope-paper"></i><span>Hàng đợi Email Outbox</span>
-                </a>
 
                 <div class="sidebar-section-label">Hạ tầng Chuỗi Rạp</div>
                 <a class="nav-link @(IsNavActive("Cinema") ? "active" : "")"

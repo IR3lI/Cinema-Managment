@@ -13,12 +13,12 @@
     <!-- Header & Action Bar -->
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 pb-2 border-bottom">
         <div class="d-flex align-items-center gap-3">
-            <a asp-action="Details" asp-route-id="@Model.RoomId" class="btn btn-outline-secondary btn-sm rounded-circle p-2" title="Quay lại chi tiết phòng">
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm rounded-circle p-2" title="Quay lại danh sách phòng chiếu">
                 <i class="bi bi-arrow-left fs-6"></i>
             </a>
             <div>
                 <div class="d-flex align-items-center gap-2">
-                    <h4 class="fw-black mb-0 text-dark">Studio Thiết Kế Sơ Đồ Lưới – @Model.RoomName</h4>
+                    <h4 class="fw-black mb-0 text-dark">Sơ đồ ghế – @Model.RoomName</h4>
                     <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 rounded-pill fw-bold">
                         @(Model.Cinema?.Name ?? "CineStar")
                     </span>
@@ -29,7 +29,13 @@
             </div>
         </div>
 
-        <div class="d-flex gap-2 align-items-center">
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+            <button type="button" id="btnUndo" class="btn btn-outline-secondary btn-sm px-3 fw-semibold" onclick="undo()" disabled title="Hoàn tác thao tác vừa rồi (Ctrl+Z)">
+                <span aria-hidden="true">↩️</span> Hoàn tác (Ctrl+Z) <span class="badge bg-secondary-subtle text-dark ms-1 d-none" id="undoCountBadge">0</span>
+            </button>
+            <button type="button" id="btnRedo" class="btn btn-outline-secondary btn-sm px-3 fw-semibold" onclick="redo()" disabled title="Làm lại thao tác vừa hoàn tác (Ctrl+Y / Ctrl+Shift+Z)">
+                <span aria-hidden="true">↪️</span> Làm lại (Ctrl+Y) <span class="badge bg-secondary-subtle text-dark ms-1 d-none" id="redoCountBadge">0</span>
+            </button>
             <button type="button" class="btn btn-outline-secondary btn-sm px-3 fw-semibold" onclick="resetToInitialLayout()">
                 <i class="bi bi-arrow-counterclockwise me-1"></i>Khôi phục ban đầu
             </button>
@@ -197,6 +203,7 @@
 }
 
 @section Scripts {
+<script src="~/js/seat-layout-history.js"></script>
 <script>
     // ══════════════════════════════════════════════════════════════════════════
     // DATA MODEL & STATE
@@ -236,6 +243,35 @@
     let verticalAisles = new Set();
     let horizontalAisles = new Set();
 
+    // History Stack (Shared Memento Controller - max 50 steps)
+    const layoutHistory = createSeatLayoutHistory({
+        maxHistory: 50,
+        capture: () => ({
+            totalRows: totalRows,
+            totalCols: totalCols,
+            verticalAisles: Array.from(verticalAisles),
+            horizontalAisles: Array.from(horizontalAisles),
+            seats: deepCloneLayout(Array.from(seatMap.entries()))
+        }),
+        restore: (snap) => {
+            totalRows = snap.totalRows;
+            totalCols = snap.totalCols;
+            document.getElementById('inputTotalRows').value = totalRows;
+            document.getElementById('inputTotalCols').value = totalCols;
+
+            verticalAisles = new Set(snap.verticalAisles);
+            horizontalAisles = new Set(snap.horizontalAisles);
+            seatMap = new Map(snap.seats);
+
+            renderGrid();
+        }
+    });
+
+    function pushHistory() { layoutHistory.push(); }
+    function undo() { layoutHistory.undo(); }
+    function redo() { layoutHistory.redo(); }
+    function updateHistoryButtons() { layoutHistory.updateButtons(); }
+
     function initSeatMapFromData(data) {
         seatMap.clear();
         verticalAisles.clear();
@@ -261,6 +297,7 @@
 
     function resetToInitialLayout() {
         if (confirm('Bạn có chắc muốn khôi phục lại sơ đồ ban đầu?')) {
+            pushHistory();
             totalRows = @Model.TotalRows;
             totalCols = @Model.TotalCols;
             document.getElementById('inputTotalRows').value = totalRows;
@@ -552,6 +589,7 @@
         if (isAisleCell) {
             // Nếu ô này đang có ghế vi phạm và người dùng nhấp vào -> XÓA GHẾ NGAY LẬP TỨC
             if (seatMap.has(key)) {
+                pushHistory();
                 seatMap.delete(key);
                 recalculateLabels();
                 renderGrid();
@@ -560,6 +598,7 @@
             if (c > 1 && seatMap.has(`${r}_${c - 1}`)) {
                 const prev = seatMap.get(`${r}_${c - 1}`);
                 if (prev.colSpan > 1) {
+                    pushHistory();
                     seatMap.delete(`${r}_${c - 1}`);
                     recalculateLabels();
                     renderGrid();
@@ -582,6 +621,7 @@
 
             // Nếu loại ghế của ô trùng khớp với Cọ vẽ đang chọn -> XÓA GHẾ!
             if (existing.typeCode === currentPaintMode) {
+                pushHistory();
                 seatMap.delete(key);
                 recalculateLabels();
                 renderGrid();
@@ -590,6 +630,7 @@
 
             // Nếu cọ vẽ đang ở chế độ EMPTY -> XÓA GHẾ!
             if (currentPaintMode === 'EMPTY') {
+                pushHistory();
                 seatMap.delete(key);
                 recalculateLabels();
                 renderGrid();
@@ -598,6 +639,7 @@
 
             // Nếu cọ vẽ đang ở chế độ MAINT -> Đổi cờ bảo trì
             if (currentPaintMode === 'MAINT') {
+                pushHistory();
                 existing.isActive = !existing.isActive;
                 recalculateLabels();
                 renderGrid();
@@ -611,6 +653,7 @@
             if (prev.colSpan > 1) {
                 if (currentPaintMode === 'COUPLE' || currentPaintMode === 'EMPTY') {
                     // Nhấp lại vào ghế đôi -> XÓA GHẾ ĐÔI!
+                    pushHistory();
                     seatMap.delete(`${r}_${c - 1}`);
                     recalculateLabels();
                     renderGrid();
@@ -621,8 +664,11 @@
 
         // ── 3. ĐẶT GHẾ MỚI HOẶC ĐỔI LOẠI GHẾ ──
         if (currentPaintMode === 'EMPTY') {
+            if (!seatMap.has(key)) return;
+            pushHistory();
             seatMap.delete(key);
         } else if (currentPaintMode === 'MAINT') {
+            pushHistory();
             if (seatMap.has(key)) {
                 seatMap.get(key).isActive = !seatMap.get(key).isActive;
             } else {
@@ -648,6 +694,8 @@
                 return;
             }
 
+            pushHistory();
+
             // Xóa ghế ở c + 1 nếu có để ghế đôi chiếm 2 ô
             seatMap.delete(`${r}_${c + 1}`);
 
@@ -663,6 +711,7 @@
             });
         } else {
             // STANDARD hoặc VIP
+            pushHistory();
             const cfg = seatTypesConfig[currentPaintMode];
             seatMap.set(key, {
                 gridRow: r,
@@ -683,7 +732,10 @@
     // ══════════════════════════════════════════════════════════════════════════
     // ROW BATCH ASSIGNMENT & SWEETBOX SMART PAIRING
     // ══════════════════════════════════════════════════════════════════════════
-    function batchAssignRow(r, targetType) {
+    function batchAssignRow(r, targetType, options = {}) {
+        const { recordHistory = true, render = true } = options;
+        if (recordHistory) pushHistory();
+
         if (targetType === 'COUPLE') {
             // Clear entire row first
             for (let c = 1; c <= totalCols; c++) {
@@ -733,11 +785,23 @@
         }
 
         horizontalAisles.delete(r);
-        recalculateLabels();
-        renderGrid();
+        if (render) {
+            recalculateLabels();
+            renderGrid();
+        }
     }
 
     function clearRow(r) {
+        let hadSeats = false;
+        for (let c = 1; c <= totalCols; c++) {
+            if (seatMap.has(`${r}_${c}`)) {
+                hadSeats = true;
+                break;
+            }
+        }
+        if (!hadSeats && horizontalAisles.has(r)) return;
+
+        pushHistory();
         for (let c = 1; c <= totalCols; c++) {
             seatMap.delete(`${r}_${c}`);
         }
@@ -750,6 +814,7 @@
     // TOGGLE AISLES
     // ══════════════════════════════════════════════════════════════════════════
     function toggleVerticalAisle(c) {
+        pushHistory();
         if (verticalAisles.has(c)) {
             verticalAisles.delete(c);
         } else {
@@ -773,6 +838,7 @@
     }
 
     function toggleHorizontalAisle(r) {
+        pushHistory();
         if (horizontalAisles.has(r)) {
             horizontalAisles.delete(r);
         } else {
@@ -789,12 +855,17 @@
     // TEMPLATES
     // ══════════════════════════════════════════════════════════════════════════
     function applyCustomGridSize() {
-        const rows = parseInt(document.getElementById('inputTotalRows').value);
-        const cols = parseInt(document.getElementById('inputTotalCols').value);
-        if (rows < 3 || rows > 30 || cols < 4 || cols > 40) {
+        const rows = parseInt(document.getElementById('inputTotalRows').value, 10);
+        const cols = parseInt(document.getElementById('inputTotalCols').value, 10);
+        if (Number.isNaN(rows) || Number.isNaN(cols) || rows < 3 || rows > 30 || cols < 4 || cols > 40) {
             alert('Kích thước hợp lệ: Hàng từ 3 đến 30, Cột từ 4 đến 40.');
             return;
         }
+        if (rows === totalRows && cols === totalCols) {
+            return;
+        }
+
+        pushHistory();
 
         totalRows = rows;
         totalCols = cols;
@@ -814,6 +885,12 @@
     function applyTemplate(type) {
         if (!confirm(`Bạn có chắc muốn áp dụng mẫu "${type.toUpperCase()}"? Sơ đồ hiện tại sẽ được thay thế.`)) return;
 
+        if (type === 'clear' && seatMap.size === 0) {
+            return;
+        }
+
+        pushHistory();
+
         seatMap.clear();
         verticalAisles.clear();
         horizontalAisles.clear();
@@ -831,11 +908,11 @@
             for (let r = 1; r <= 10; r++) {
                 if (r === 4) continue;
                 if (r === 10) {
-                    batchAssignRow(r, 'COUPLE');
+                    batchAssignRow(r, 'COUPLE', { recordHistory: false, render: false });
                 } else if (r <= 3) {
-                    batchAssignRow(r, 'STANDARD');
+                    batchAssignRow(r, 'STANDARD', { recordHistory: false, render: false });
                 } else {
-                    batchAssignRow(r, 'VIP');
+                    batchAssignRow(r, 'VIP', { recordHistory: false, render: false });
                 }
             }
         } else if (type === 'cozy') {
@@ -848,11 +925,11 @@
 
             for (let r = 1; r <= 8; r++) {
                 if (r === 8) {
-                    batchAssignRow(r, 'COUPLE');
+                    batchAssignRow(r, 'COUPLE', { recordHistory: false, render: false });
                 } else if (r <= 3) {
-                    batchAssignRow(r, 'STANDARD');
+                    batchAssignRow(r, 'STANDARD', { recordHistory: false, render: false });
                 } else {
-                    batchAssignRow(r, 'VIP');
+                    batchAssignRow(r, 'VIP', { recordHistory: false, render: false });
                 }
             }
         } else if (type === 'imax') {
@@ -868,11 +945,11 @@
             for (let r = 1; r <= 12; r++) {
                 if (r === 5) continue;
                 if (r >= 11) {
-                    batchAssignRow(r, 'COUPLE');
+                    batchAssignRow(r, 'COUPLE', { recordHistory: false, render: false });
                 } else if (r <= 4) {
-                    batchAssignRow(r, 'STANDARD');
+                    batchAssignRow(r, 'STANDARD', { recordHistory: false, render: false });
                 } else {
-                    batchAssignRow(r, 'VIP');
+                    batchAssignRow(r, 'VIP', { recordHistory: false, render: false });
                 }
             }
         } else if (type === 'clear') {
@@ -968,6 +1045,8 @@
 
     window.addEventListener('DOMContentLoaded', () => {
         initSeatMapFromData(initialSeats);
+        layoutHistory.bindShortcuts();
+        layoutHistory.updateButtons();
     });
 </script>
 }
