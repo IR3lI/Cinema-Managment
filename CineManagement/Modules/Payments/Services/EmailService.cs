@@ -31,15 +31,21 @@ public sealed class EmailService : IEmailService
     private readonly SmtpOptions _options;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<EmailService> _logger;
+    private readonly IStorageService? _storageService;
+    private readonly StorageOptions? _storageOptions;
 
     public EmailService(
         IOptions<SmtpOptions> options,
         IServiceScopeFactory scopeFactory,
-        ILogger<EmailService> logger)
+        ILogger<EmailService> logger,
+        IStorageService? storageService = null,
+        IOptions<StorageOptions>? storageOptions = null)
     {
         _options = options.Value;
         _scopeFactory = scopeFactory;
         _logger = logger;
+        _storageService = storageService;
+        _storageOptions = storageOptions?.Value;
     }
 
     public async Task SendTicketEmailAsync(
@@ -110,7 +116,37 @@ public sealed class EmailService : IEmailService
             throw new InvalidOperationException("Chưa cấu hình đầy đủ SMTP Gmail trong appsettings.json.");
         }
 
-        using var message = BuildTicketMailMessage(_options.FromEmail, _options.FromName, toEmail, orderDetails);
+        var qrBytes = GenerateQrPngBytes(orderDetails.BookingCode);
+        string? externalQrUrl = null;
+
+        if (_storageService != null && IsPublicHttpsUrl(_storageOptions?.PublicBaseUrl))
+        {
+            try
+            {
+                using var ms = new MemoryStream(qrBytes);
+                externalQrUrl = await _storageService.UploadFileAsync(
+                    ms,
+                    $"{orderDetails.BookingCode}.png",
+                    MediaTypeNames.Image.Png,
+                    folder: "qrcodes",
+                    cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Không thể tải mã QR lên public storage cho đơn {BookingCode}, chuyển sang nhúng CID.",
+                    orderDetails.BookingCode);
+            }
+        }
+
+        using var message = BuildTicketMailMessage(
+            _options.FromEmail,
+            _options.FromName,
+            toEmail,
+            orderDetails,
+            externalQrUrl,
+            qrBytes);
 
         using var client = new SmtpClient(_options.Host, _options.Port)
         {
@@ -124,20 +160,49 @@ public sealed class EmailService : IEmailService
         _logger.LogInformation("Sent e-ticket for booking {BookingCode} to {Email}.", orderDetails.BookingCode, toEmail);
     }
 
+    public static bool IsPublicHttpsUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return false;
+
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri))
+            return false;
+
+        if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var host = uri.Host;
+        if (string.IsNullOrWhiteSpace(host) ||
+            string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(host, "127.0.0.1", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(host, "::1", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(host, "minio", StringComparison.OrdinalIgnoreCase) ||
+            host.EndsWith(".local", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static byte[] GenerateQrPngBytes(string bookingCode)
+    {
+        using var generator = new QRCodeGenerator();
+        using var qrData = generator.CreateQrCode(bookingCode, QRCodeGenerator.ECCLevel.Q);
+        var qrPng = new PngByteQRCode(qrData);
+        return qrPng.GetGraphic(10, drawQuietZones: true);
+    }
+
     public static MailMessage BuildTicketMailMessage(
         string fromEmail,
         string fromName,
         string toEmail,
-        OrderResponseDto orderDetails)
+        OrderResponseDto orderDetails,
+        string? externalQrUrl = null,
+        byte[]? precomputedQrBytes = null)
     {
         const string qrContentId = "booking-qr";
 
-        using var generator = new QRCodeGenerator();
-        using var qrData = generator.CreateQrCode(orderDetails.BookingCode, QRCodeGenerator.ECCLevel.Q);
-        var qrPng = new PngByteQRCode(qrData);
-        var qrBytes = qrPng.GetGraphic(10, drawQuietZones: true);
-
-        var html = BuildTicketHtml(orderDetails, $"cid:{qrContentId}");
         var message = new MailMessage
         {
             From = new MailAddress(fromEmail, fromName),
@@ -148,17 +213,51 @@ public sealed class EmailService : IEmailService
         };
         message.To.Add(new MailAddress(toEmail));
 
-        var htmlView = AlternateView.CreateAlternateViewFromString(html, Encoding.UTF8, MediaTypeNames.Text.Html);
-        var qrResource = new LinkedResource(new MemoryStream(qrBytes), MediaTypeNames.Image.Png)
+        var plainText = BuildTicketPlainText(orderDetails);
+        var plainView = AlternateView.CreateAlternateViewFromString(plainText, Encoding.UTF8, MediaTypeNames.Text.Plain);
+        plainView.TransferEncoding = TransferEncoding.Base64;
+        message.AlternateViews.Add(plainView);
+
+        if (IsPublicHttpsUrl(externalQrUrl))
         {
-            ContentId = qrContentId,
-            TransferEncoding = TransferEncoding.Base64
-        };
-        qrResource.ContentType.Name = $"{orderDetails.BookingCode}.png";
-        htmlView.LinkedResources.Add(qrResource);
-        message.AlternateViews.Add(htmlView);
+            var html = BuildTicketHtml(orderDetails, externalQrUrl!);
+            var htmlView = AlternateView.CreateAlternateViewFromString(html, Encoding.UTF8, MediaTypeNames.Text.Html);
+            htmlView.TransferEncoding = TransferEncoding.Base64;
+            message.AlternateViews.Add(htmlView);
+        }
+        else
+        {
+            var qrBytes = precomputedQrBytes ?? GenerateQrPngBytes(orderDetails.BookingCode);
+            var html = BuildTicketHtml(orderDetails, $"cid:{qrContentId}");
+            var htmlView = AlternateView.CreateAlternateViewFromString(html, Encoding.UTF8, MediaTypeNames.Text.Html);
+            htmlView.TransferEncoding = TransferEncoding.Base64;
+
+            var qrResource = new LinkedResource(new MemoryStream(qrBytes), MediaTypeNames.Image.Png)
+            {
+                ContentId = qrContentId,
+                TransferEncoding = TransferEncoding.Base64
+            };
+            htmlView.LinkedResources.Add(qrResource);
+            message.AlternateViews.Add(htmlView);
+        }
 
         return message;
+    }
+
+    private static string BuildTicketPlainText(OrderResponseDto order)
+    {
+        var seatList = string.Join(", ", order.Tickets.Select(t => t.SeatCode));
+        return $"""
+            CINESTAR CINEMA - VÉ ĐIỆN TỬ
+            Mã đặt vé: {order.BookingCode}
+            Phim: {order.MovieTitle}
+            Phòng chiếu: {order.RoomName} ({order.CinemaName})
+            Suất chiếu: {order.StartTime.ToVietnameseDateTimeString()}
+            Ghế: {seatList} ({order.Tickets.Count} vé)
+            Tổng thanh toán: {order.FinalAmount:N0} đ
+
+            Vui lòng có mặt trước giờ chiếu 15 phút và xuất trình mã đặt vé {order.BookingCode} tại cửa phòng chiếu.
+            """;
     }
 
     private static string BuildTicketHtml(OrderResponseDto order, string qrSrc)
@@ -168,75 +267,94 @@ public sealed class EmailService : IEmailService
         var seatList = string.Join(", ", order.Tickets.Select(t => t.SeatCode));
 
         var ticketCardHtml = $"""
-            <div style="background-color:#1c1917;border:2px solid #059669;border-radius:16px;padding:22px 18px;margin-bottom:18px;text-align:center;">
-                <div style="display:inline-block;background-color:#059669;color:#ffffff;font-weight:800;font-size:14px;padding:6px 22px;border-radius:24px;letter-spacing:1px;margin-bottom:14px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#faf7f2;border:2px solid #059669;border-radius:16px;margin-bottom:18px;">
+              <tr>
+                <td align="center" style="padding:22px 18px;text-align:center;">
+                  <div style="display:inline-block;background-color:#059669;color:#ffffff;font-weight:800;font-size:13px;padding:6px 20px;border-radius:24px;letter-spacing:1px;margin-bottom:16px;">
                     GHẾ: {Encode(seatList)} ({order.Tickets.Count} VÉ)
-                </div>
-                <div style="background-color:#ffffff;padding:12px;border-radius:14px;display:inline-block;margin:0 auto 12px;box-shadow:0 4px 14px rgba(0,0,0,0.45);">
-                    <img src="{Encode(qrSrc)}" alt="QR {Encode(order.BookingCode)}" width="170" height="170" style="display:block;border:0;outline:none;" />
-                </div>
-                <div style="font-family:Consolas,monospace,sans-serif;font-size:18px;font-weight:900;color:#34d399;letter-spacing:3px;">
+                  </div>
+                  <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 14px;background-color:#ffffff;border:1px solid #e7e2d9;border-radius:14px;">
+                    <tr>
+                      <td align="center" style="padding:12px;background-color:#ffffff;border-radius:14px;">
+                        <img src="{Encode(qrSrc)}" alt="QR {Encode(order.BookingCode)}" width="180" height="180" style="display:block;width:180px;height:180px;border:0;outline:none;text-decoration:none;background-color:#ffffff;border-radius:8px;" />
+                      </td>
+                    </tr>
+                  </table>
+                  <div style="font-family:Consolas,'Courier New',monospace;font-size:19px;font-weight:900;color:#047857;letter-spacing:3px;">
                     {Encode(order.BookingCode)}
-                </div>
-                <div style="font-size:12px;color:#a1a1aa;margin-top:8px;">
+                  </div>
+                  <div style="font-size:12px;color:#57534e;margin-top:8px;line-height:1.5;">
                     📱 Quét mã QR duy nhất này tại cửa phòng chiếu để vào rạp (áp dụng cho toàn bộ {order.Tickets.Count} ghế)
-                </div>
-            </div>
+                  </div>
+                </td>
+              </tr>
+            </table>
             """;
 
         return $"""
             <!doctype html>
             <html lang="vi">
-            <head><meta charset="utf-8"></head>
-            <body style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background-color:#0c0a09;margin:0;padding:24px;color:#f8fafc;">
-              <div style="max-width:560px;margin:0 auto;background-color:#18181b;border-radius:18px;overflow:hidden;border:1px solid #27272a;box-shadow:0 12px 30px rgba(0,0,0,0.6);">
-                <!-- Header -->
-                <div style="background:linear-gradient(135deg,#059669,#10b981);padding:24px 20px;text-align:center;">
-                  <h1 style="margin:0;color:#ffffff;font-size:22px;letter-spacing:1px;">🎬 CINESTAR CINEMA</h1>
-                  <p style="margin:6px 0 0;color:#d1fae5;font-size:14px;font-weight:500;">Vé Điện Tử Xác Nhận Đặt Chỗ Thành Công</p>
-                </div>
-                <!-- Content -->
-                <div style="padding:24px 28px;">
-                  <div style="background-color:#09090b;border-radius:14px;padding:16px 20px;margin-bottom:20px;border:1px dashed #3f3f46;text-align:center;">
-                    <div style="font-size:11px;color:#a1a1aa;text-transform:uppercase;letter-spacing:1.5px;font-weight:700;">Mã Đặt Vé (Booking Code)</div>
-                    <div style="font-size:28px;font-weight:900;color:#34d399;letter-spacing:3px;margin-top:4px;font-family:Consolas,monospace;">{Encode(order.BookingCode)}</div>
-                  </div>
+            <head>
+              <meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+              <meta name="color-scheme" content="light">
+              <meta name="supported-color-schemes" content="light">
+            </head>
+            <body style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background-color:#faf7f2;margin:0;padding:20px 12px;color:#1c1917;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center">
+                    <div style="max-width:560px;width:100%;margin:0 auto;background-color:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e7e2d9;text-align:left;">
+                      <!-- Header -->
+                      <div style="background-color:#059669;background:linear-gradient(135deg,#059669,#10b981);padding:24px 20px;text-align:center;">
+                        <h1 style="margin:0;color:#ffffff;font-size:22px;letter-spacing:1px;">🎬 CINESTAR CINEMA</h1>
+                        <p style="margin:6px 0 0;color:#ecfdf5;font-size:14px;font-weight:500;">Vé Điện Tử Xác Nhận Đặt Chỗ Thành Công</p>
+                      </div>
+                      <!-- Content -->
+                      <div style="padding:24px 22px;background-color:#ffffff;">
+                        <div style="background-color:#faf7f2;border-radius:14px;padding:16px 20px;margin-bottom:20px;border:1px dashed #d6d3d1;text-align:center;">
+                          <div style="font-size:11px;color:#78716c;text-transform:uppercase;letter-spacing:1.5px;font-weight:700;">Mã Đặt Vé (Booking Code)</div>
+                          <div style="font-size:26px;font-weight:900;color:#059669;letter-spacing:3px;margin-top:4px;font-family:Consolas,'Courier New',monospace;">{Encode(order.BookingCode)}</div>
+                        </div>
 
-                  <table style="width:100%;border-collapse:collapse;font-size:14px;color:#d4d4d8;margin-bottom:22px;">
-                    <tr>
-                      <td style="padding:8px 0;color:#a1a1aa;width:35%;">Phim:</td>
-                      <td style="padding:8px 0;font-weight:700;color:#ffffff;font-size:16px;">{Encode(order.MovieTitle)}</td>
-                    </tr>
-                    <tr>
-                      <td style="padding:8px 0;color:#a1a1aa;">Phòng chiếu:</td>
-                      <td style="padding:8px 0;font-weight:600;color:#ffffff;">{Encode(order.RoomName)} ({Encode(order.CinemaName)})</td>
-                    </tr>
-                    <tr>
-                      <td style="padding:8px 0;color:#a1a1aa;">Suất chiếu:</td>
-                      <td style="padding:8px 0;font-weight:700;color:#fbbf24;">{order.StartTime.ToVietnameseDateTimeString()}</td>
-                    </tr>
-                    <tr>
-                      <td style="padding:8px 0;color:#a1a1aa;">Tổng thanh toán:</td>
-                      <td style="padding:8px 0;font-weight:800;color:#34d399;font-size:17px;">{order.FinalAmount:N0} đ</td>
-                    </tr>
-                  </table>
+                        <table role="presentation" style="width:100%;border-collapse:collapse;font-size:14px;color:#44403c;margin-bottom:20px;">
+                          <tr>
+                            <td style="padding:8px 0;color:#78716c;width:36%;border-bottom:1px solid #f5f5f4;">Phim:</td>
+                            <td style="padding:8px 0;font-weight:700;color:#1c1917;font-size:15px;border-bottom:1px solid #f5f5f4;">{Encode(order.MovieTitle)}</td>
+                          </tr>
+                          <tr>
+                            <td style="padding:8px 0;color:#78716c;border-bottom:1px solid #f5f5f4;">Phòng chiếu:</td>
+                            <td style="padding:8px 0;font-weight:600;color:#1c1917;border-bottom:1px solid #f5f5f4;">{Encode(order.RoomName)} ({Encode(order.CinemaName)})</td>
+                          </tr>
+                          <tr>
+                            <td style="padding:8px 0;color:#78716c;border-bottom:1px solid #f5f5f4;">Suất chiếu:</td>
+                            <td style="padding:8px 0;font-weight:700;color:#b45309;border-bottom:1px solid #f5f5f4;">{order.StartTime.ToVietnameseDateTimeString()}</td>
+                          </tr>
+                          <tr>
+                            <td style="padding:8px 0;color:#78716c;">Tổng thanh toán:</td>
+                            <td style="padding:8px 0;font-weight:800;color:#059669;font-size:17px;">{order.FinalAmount:N0} đ</td>
+                          </tr>
+                        </table>
 
-                  <div style="margin-top:20px;">
-                    <div style="font-size:12px;font-weight:800;color:#a1a1aa;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;text-align:center;">
-                      🎟️ VÉ ĐIỆN TỬ &amp; MÃ QR VÀO RẠP ({order.Tickets.Count} vé)
+                        <div style="margin-top:18px;">
+                          <div style="font-size:12px;font-weight:800;color:#57534e;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;text-align:center;">
+                            🎟️ VÉ ĐIỆN TỬ &amp; MÃ QR VÀO RẠP ({order.Tickets.Count} vé)
+                          </div>
+                          {ticketCardHtml}
+                        </div>
+
+                        <div style="margin-top:20px;padding:14px;background-color:#f5f5f4;border-radius:12px;font-size:13px;color:#44403c;line-height:1.6;border-left:4px solid #059669;">
+                          💡 <strong style="color:#1c1917;">Hướng dẫn vào rạp:</strong> Vui lòng có mặt trước giờ chiếu 15 phút. Xuất trình mã QR duy nhất trên trực tiếp từ màn hình điện thoại cho nhân viên soát vé tại cửa phòng chiếu để check-in cho tất cả ghế.
+                        </div>
+                      </div>
+                      <!-- Footer -->
+                      <div style="background-color:#faf7f2;padding:16px;text-align:center;font-size:12px;color:#78716c;border-top:1px solid #e7e2d9;">
+                        Hệ thống Rạp chiếu phim CineStar Cinema<br/>Email này được gửi tự động đến hộp thư của bạn.
+                      </div>
                     </div>
-                    {ticketCardHtml}
-                  </div>
-
-                  <div style="margin-top:24px;padding:14px;background-color:#27272a;border-radius:12px;font-size:13px;color:#cbd5e1;line-height:1.6;border-left:4px solid #10b981;">
-                    💡 <strong>Hướng dẫn vào rạp:</strong> Vui lòng có mặt trước giờ chiếu 15 phút. Xuất trình mã QR duy nhất trên trực tiếp từ màn hình điện thoại cho nhân viên soát vé tại cửa phòng chiếu để check-in cho tất cả ghế.
-                  </div>
-                </div>
-                <!-- Footer -->
-                <div style="background-color:#09090b;padding:16px;text-align:center;font-size:12px;color:#71717a;border-top:1px solid #27272a;">
-                  Hệ thống Rạp chiếu phim CineStar Cinema<br/>Email này được gửi tự động đến hộp thư của bạn.
-                </div>
-              </div>
+                  </td>
+                </tr>
+              </table>
             </body>
             </html>
             """;

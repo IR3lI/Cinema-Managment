@@ -42,7 +42,9 @@ public class S3StorageService : IStorageService
                 BucketName = _options.BucketName,
                 Key = fileKey,
                 InputStream = fileStream,
-                ContentType = contentType
+                ContentType = contentType,
+                DisablePayloadSigning = true,
+                DisableDefaultChecksumValidation = true
             };
 
             await _s3Client.PutObjectAsync(putRequest, cancellationToken);

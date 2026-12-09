@@ -72,12 +72,67 @@ public class PerformanceAndReliabilityTests
 
         var qrResource = Assert.Single(htmlView.LinkedResources, r => r.ContentId == "booking-qr");
         Assert.Equal(MediaTypeNames.Image.Png, qrResource.ContentType.MediaType);
+        Assert.True(string.IsNullOrEmpty(qrResource.ContentType.Name));
 
         var header = new byte[4];
         qrResource.ContentStream.Position = 0;
         var read = qrResource.ContentStream.Read(header, 0, header.Length);
         Assert.Equal(4, read);
         Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, header);
+    }
+
+    [Fact]
+    public void EmailService_BuildTicketMailMessage_WhenExternalHttpsQrUrlProvided_ShouldRenderInlineUrlWithoutAttachments()
+    {
+        var order = new OrderResponseDto
+        {
+            BookingId = 2,
+            BookingCode = "BK2612084878",
+            MovieTitle = "Dune: Part Two",
+            CinemaName = "CineStar Quốc Thanh",
+            RoomName = "Phòng 3 - IMAX Laser",
+            StartTime = new DateTime(2026, 12, 8, 20, 0, 0),
+            FinalAmount = 360000m,
+            Tickets =
+            [
+                new TicketEmailDto { TicketId = 1, TicketCode = "TK1", SeatCode = "E7" },
+                new TicketEmailDto { TicketId = 2, TicketCode = "TK2", SeatCode = "E8" }
+            ]
+        };
+
+        const string qrUrl = "https://media.cinemamanagement.id.vn/qrcodes/test.png";
+        using var message = EmailService.BuildTicketMailMessage(
+            "noreply@cinema.com",
+            "CineStar Cinema",
+            "customer@example.com",
+            order,
+            externalQrUrl: qrUrl);
+
+        var plainView = Assert.Single(message.AlternateViews, v => v.ContentType.MediaType == MediaTypeNames.Text.Plain);
+        Assert.NotNull(plainView);
+
+        var htmlView = Assert.Single(message.AlternateViews, v => v.ContentType.MediaType == MediaTypeNames.Text.Html);
+        using var reader = new StreamReader(htmlView.ContentStream);
+        var html = reader.ReadToEnd();
+
+        Assert.Contains(qrUrl, html);
+        Assert.DoesNotContain("cid:booking-qr", html);
+        Assert.Empty(htmlView.LinkedResources);
+        Assert.Empty(message.Attachments);
+    }
+
+    [Theory]
+    [InlineData("https://media.cinemamanagement.id.vn", true)]
+    [InlineData("https://cdn.example.com/qrcodes/a.png", true)]
+    [InlineData("http://localhost:9000/cinemanagement-media", false)]
+    [InlineData("http://minio:9000/cinemanagement-media", false)]
+    [InlineData("https://localhost:5001/media", false)]
+    [InlineData("https://127.0.0.1:9000/media", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void EmailService_IsPublicHttpsUrl_ShouldRejectLocalhostAndHttp(string? url, bool expected)
+    {
+        Assert.Equal(expected, EmailService.IsPublicHttpsUrl(url));
     }
 
     [Theory]
