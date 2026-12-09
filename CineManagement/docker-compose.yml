@@ -38,6 +38,7 @@ services:
       - Storage__SecretAccessKey=${CLOUDFLARE_R2_SECRET_KEY:-minioadmin123}
       - Storage__PublicBaseUrl=${CLOUDFLARE_R2_PUBLIC_URL:-http://localhost:9000/cinemanagement-media}
       - Storage__ForcePathStyle=${STORAGE_FORCE_PATH_STYLE:-true}
+      - Smtp__PublicBaseUrl=https://${DOMAIN_NAME:-cinemamanagement.id.vn}
     depends_on:
       mariadb:
         condition: service_healthy

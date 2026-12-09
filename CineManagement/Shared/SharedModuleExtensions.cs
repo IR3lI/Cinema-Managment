@@ -20,7 +20,7 @@ public static class SharedModuleExtensions
             var config = new AmazonS3Config
             {
                 ServiceURL = opts.ServiceUrl,
-                ForcePathStyle = opts.ForcePathStyle,
+                ForcePathStyle = opts.ForcePathStyle || opts.ServiceUrl.Contains(".r2.cloudflarestorage.com", StringComparison.OrdinalIgnoreCase),
                 UseHttp = opts.ServiceUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
             };
             var credentials = new BasicAWSCredentials(opts.AccessKeyId, opts.SecretAccessKey);

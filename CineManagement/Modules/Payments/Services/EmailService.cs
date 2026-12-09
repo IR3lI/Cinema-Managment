@@ -24,6 +24,7 @@ public sealed class SmtpOptions
     public string FromEmail { get; init; } = string.Empty;
     public string FromName { get; init; } = "CineStar Cinema";
     public string CinemaName { get; init; } = "CineStar Cinema";
+    public string PublicBaseUrl { get; init; } = string.Empty;
 }
 
 public sealed class EmailService : IEmailService
@@ -116,37 +117,18 @@ public sealed class EmailService : IEmailService
             throw new InvalidOperationException("Chưa cấu hình đầy đủ SMTP Gmail trong appsettings.json.");
         }
 
-        var qrBytes = GenerateQrPngBytes(orderDetails.BookingCode);
-        string? externalQrUrl = null;
-
-        if (_storageService != null && IsPublicHttpsUrl(_storageOptions?.PublicBaseUrl))
-        {
-            try
-            {
-                using var ms = new MemoryStream(qrBytes);
-                externalQrUrl = await _storageService.UploadFileAsync(
-                    ms,
-                    $"{orderDetails.BookingCode}.png",
-                    MediaTypeNames.Image.Png,
-                    folder: "qrcodes",
-                    cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(
-                    ex,
-                    "Không thể tải mã QR lên public storage cho đơn {BookingCode}, chuyển sang nhúng CID.",
-                    orderDetails.BookingCode);
-            }
-        }
+        var externalQrUrl = ResolveTicketQrImageUrl(
+            orderDetails.BookingCode,
+            _options.PublicBaseUrl,
+            Environment.GetEnvironmentVariable("DOMAIN_NAME"),
+            string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase));
 
         using var message = BuildTicketMailMessage(
             _options.FromEmail,
             _options.FromName,
             toEmail,
             orderDetails,
-            externalQrUrl,
-            qrBytes);
+            externalQrUrl);
 
         using var client = new SmtpClient(_options.Host, _options.Port)
         {
@@ -185,7 +167,37 @@ public sealed class EmailService : IEmailService
         return true;
     }
 
-    private static byte[] GenerateQrPngBytes(string bookingCode)
+    public static string? ResolveTicketQrImageUrl(
+        string? bookingCode,
+        string? smtpPublicBaseUrl,
+        string? domainNameEnv = null,
+        bool runningInContainer = false)
+    {
+        if (string.IsNullOrWhiteSpace(bookingCode))
+            return null;
+
+        string? baseUrl = null;
+        if (IsPublicHttpsUrl(smtpPublicBaseUrl))
+        {
+            baseUrl = smtpPublicBaseUrl!.Trim().TrimEnd('/');
+        }
+        else if (!string.IsNullOrWhiteSpace(domainNameEnv))
+        {
+            var candidate = $"https://{domainNameEnv.Trim().TrimEnd('/')}";
+            if (IsPublicHttpsUrl(candidate))
+                baseUrl = candidate;
+        }
+        else if (runningInContainer)
+        {
+            baseUrl = "https://cinemamanagement.id.vn";
+        }
+
+        return baseUrl is null
+            ? null
+            : $"{baseUrl}/api/tickets/qr/{Uri.EscapeDataString(bookingCode.Trim())}";
+    }
+
+    public static byte[] GenerateQrPngBytes(string bookingCode)
     {
         using var generator = new QRCodeGenerator();
         using var qrData = generator.CreateQrCode(bookingCode, QRCodeGenerator.ECCLevel.Q);

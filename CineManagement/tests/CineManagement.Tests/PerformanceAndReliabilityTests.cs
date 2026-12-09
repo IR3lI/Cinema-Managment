@@ -136,6 +136,22 @@ public class PerformanceAndReliabilityTests
     }
 
     [Theory]
+    [InlineData("BK2612096840", "https://cinemamanagement.id.vn/", null, false, "https://cinemamanagement.id.vn/api/tickets/qr/BK2612096840")]
+    [InlineData("BK2612096840", "", "cinemamanagement.id.vn", false, "https://cinemamanagement.id.vn/api/tickets/qr/BK2612096840")]
+    [InlineData("BK2612096840", "", null, true, "https://cinemamanagement.id.vn/api/tickets/qr/BK2612096840")]
+    [InlineData("BK2612096840", "", null, false, null)]
+    public void EmailService_ResolveTicketQrImageUrl_ShouldResolvePublicEndpointOrNullLocally(
+        string bookingCode,
+        string? smtpPublicBaseUrl,
+        string? domainNameEnv,
+        bool runningInContainer,
+        string? expected)
+    {
+        var result = EmailService.ResolveTicketQrImageUrl(bookingCode, smtpPublicBaseUrl, domainNameEnv, runningInContainer);
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
     [InlineData(1, 5)]
     [InlineData(2, 10)]
     [InlineData(3, 20)]

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 using CineManagement.Data;
 using CineManagement.DTOs;
 using CineManagement.Models;
@@ -18,6 +19,20 @@ public sealed class TicketsController : ControllerBase
     public TicketsController(ApplicationDbContext db)
     {
         _db = db;
+    }
+
+    [AllowAnonymous]
+    [HttpGet("qr/{code}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public IActionResult GetQrImage(string code)
+    {
+        if (string.IsNullOrWhiteSpace(code) || !Regex.IsMatch(code, @"^[A-Za-z0-9_-]{4,64}$"))
+            return BadRequest();
+
+        var qrBytes = EmailService.GenerateQrPngBytes(code);
+        Response.Headers.CacheControl = "public, max-age=86400";
+        return File(qrBytes, "image/png");
     }
 
     [HttpPost("check-in/{ticketId:int}")]
