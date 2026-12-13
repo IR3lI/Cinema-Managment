@@ -22,7 +22,7 @@
                 </span>
                 <span>Dashboard Quản Trị Hệ Thống</span>
             </h1>
-            <p class="text-muted small mb-0">Theo dõi KPI chuỗi rạp, doanh thu vé, F&amp;B quầy POS, vé in nhiệt 80mm và tỷ lệ lấp đầy theo thời gian thực.</p>
+            <p class="text-muted small mb-0">Theo dõi KPI chuỗi rạp, doanh thu vé, F&amp;B quầy POS, vé đã in và tỷ lệ lấp đầy theo thời gian thực.</p>
         </div>
 
         <form method="get" asp-action="Dashboard" class="d-flex align-items-center gap-2 flex-shrink-0">
@@ -87,11 +87,11 @@
         </div>
     </div>
 
-    <!-- 3. Vé In Nhiệt 80mm -->
+    <!-- 3. Vé đã in -->
     <div class="col-12 col-sm-6 col-xl-3">
         <div class="admin-kpi-card h-100 p-3 p-md-4">
             <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
-                <span class="text-secondary small fw-semibold text-uppercase" style="letter-spacing: 0.03em;">Vé In Nhiệt 80mm</span>
+                <span class="text-secondary small fw-semibold text-uppercase" style="letter-spacing: 0.03em;">Vé đã in</span>
                 <span class="d-inline-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width:38px;height:38px;background:#eff6ff;color:#1d4ed8;">
                     <i class="bi bi-printer-fill fs-5"></i>
                 </span>
@@ -173,7 +173,7 @@
     </div>
     <div class="col-6 col-md-4 col-lg-2">
         <a asp-action="Reports" asp-route-cinemaId="@selectedCinemaId" class="text-decoration-none d-block h-100">
-            <div class="admin-kpi-card h-100 p-3 text-center" style="background: linear-gradient(135deg, #065f46 0%, #059669 100%); border-color: #059669;">
+            <div class="admin-kpi-card h-100 p-3 text-center" style="background: linear-gradient(135deg, #0C0E16 0%, #9F1239 100%); border-color: #BE123C;">
                 <span class="d-inline-flex align-items-center justify-content-center rounded-3 mb-2 bg-white bg-opacity-25 text-white" style="width:36px;height:36px;">
                     <i class="bi bi-cash-stack fs-5"></i>
                 </span>
@@ -193,7 +193,7 @@
                     <i class="bi bi-shop fs-4"></i>
                 </span>
                 <div class="min-w-0">
-                    <h2 class="h6 fw-bold mb-0 text-dark text-truncate">Cổng Quầy Vé POS 80mm</h2>
+                    <h2 class="h6 fw-bold mb-0 text-dark text-truncate">Cổng Quầy Vé POS</h2>
                     <small class="text-secondary d-block text-truncate">Bán vé tại quầy &amp; đổi vé online</small>
                 </div>
             </div>

@@ -16,7 +16,7 @@
             <h4 class="fw-bold mb-1 text-dark">
                 <i class="bi bi-shop text-success me-2"></i>Quầy Bán Vé POS &amp; Soát Đổi Vé QR
             </h4>
-            <p class="text-muted small mb-0">Hệ thống một cửa: Đổi vé online &bull; Upsell Bắp Nước &bull; In vé nhiệt 80mm &bull; Bán vé tại quầy (Walk-in)</p>
+            <p class="text-muted small mb-0">Hệ thống một cửa: Đổi vé online &bull; Upsell Bắp Nước &bull; In vé tại quầy &bull; Bán vé trực tiếp (Walk-in)</p>
         </div>
         <div class="d-flex align-items-center gap-2">
             <span class="badge bg-success-subtle text-success px-3 py-2 rounded-pill fw-bold border border-success-subtle">
@@ -46,7 +46,7 @@
     <div class="tab-content" id="posTabContent">
 
         <!-- ══════════════════════════════════════════════════════════════════════
-             TAB 1: QUÉT QR ĐỔI VÉ + UPSELL F&B + IN VÉ NHIỆT 80MM
+             TAB 1: QUÉT QR ĐỔI VÉ + UPSELL F&B + IN VÉ
              ══════════════════════════════════════════════════════════════════════ -->
         <div class="tab-pane fade show active" id="tab-redeem" role="tabpanel">
             <div class="row g-4">
@@ -127,7 +127,7 @@
                     }
                 </div>
 
-                <!-- Cột phải: Chi tiết đơn hàng + Bảng Upsell F&B + Nút In vé nhiệt -->
+                <!-- Cột phải: Chi tiết đơn hàng + Bảng Upsell F&B + Nút In vé -->
                 <div class="col-12 col-xl-7">
                     <!-- Trạng thái chờ -->
                     <div id="bookingPlaceholder" class="card border-dashed border-2 p-5 text-center text-muted bg-white rounded-4 shadow-sm">
@@ -247,14 +247,14 @@
                                 </div>
                             </div>
 
-                            <!-- Tổng kết & Nút In vé nhiệt 80mm -->
+                            <!-- Tổng kết & Nút In vé -->
                             <div class="d-flex justify-content-between align-items-center p-3 bg-light rounded-3 mb-4">
                                 <div>
                                     <div class="small text-muted">Tổng giá trị đơn hàng sau Upsell:</div>
-                                    <div class="fs-4 fw-bold text-dark" id="detailGrandTotal">0 đ</div>
+                                    <div class="fs-4 fw-bold text-dark font-mono-num" id="detailGrandTotal">0 đ</div>
                                 </div>
-                                <button type="button" class="btn btn-success btn-lg px-4 py-2.5 fw-bold shadow-sm rounded-3" id="btnConfirmAndPrint" onclick="submitConfirmPrintAndUpsell()">
-                                    <i class="bi bi-printer-fill me-2 fs-5"></i>🖨️ Xác nhận &amp; In Vé Nhiệt (80mm)
+                                <button type="button" class="btn btn-success btn-lg px-4 py-3 fw-bold shadow-sm rounded-3 cm-pos-action-btn" id="btnConfirmAndPrint" onclick="submitConfirmPrintAndUpsell()">
+                                    <i class="bi bi-printer-fill me-2 fs-5"></i>Xác nhận &amp; In vé
                                 </button>
                             </div>
                         </div>
@@ -394,8 +394,8 @@
                             </div>
                         </div>
 
-                        <button type="button" class="btn btn-success w-100 py-2.5 fw-bold rounded-3 shadow-sm" id="btnSubmitWalkin" onclick="submitWalkinOrder()">
-                            <i class="bi bi-printer-fill me-2"></i>Thanh Toán &amp; In Vé Ngay (80mm)
+                        <button type="button" class="btn btn-success w-100 py-3 fw-bold rounded-3 shadow-sm cm-pos-action-btn" id="btnSubmitWalkin" onclick="submitWalkinOrder()">
+                            <i class="bi bi-printer-fill me-2"></i>Thanh toán &amp; In vé ngay
                         </button>
                     </div>
                 </div>
@@ -774,25 +774,25 @@
                 }
                 alert(data.message || 'Lỗi xác nhận in vé.');
                 btn.disabled = false;
-                btn.innerHTML = '<i class="bi bi-printer-fill me-2 fs-5"></i>🖨️ Xác nhận & In Vé Nhiệt (80mm)';
+                btn.innerHTML = '<i class="bi bi-printer-fill me-2 fs-5"></i>Xác nhận & In vé';
                 return;
             }
 
-            // Thành công -> Bật popup In vé nhiệt 80mm
+            // Thành công -> Bật popup In vé
             window.open(data.printUrl, '_blank', 'width=420,height=680,scrollbars=yes');
 
             // Cập nhật giao diện
             document.getElementById('detailPrintStatusBadge').className = 'badge bg-danger text-white fw-bold px-3 py-1.5';
             document.getElementById('detailPrintStatusBadge').textContent = 'Đã in vé vật lý (' + data.thermalReceiptCode + ')';
-            btn.className = 'btn btn-secondary btn-lg px-4 py-2.5 fw-bold shadow-sm rounded-3';
-            btn.innerHTML = '✅ Đã Hoàn Tất In Vé Vật Lý';
+            btn.className = 'btn btn-secondary btn-lg px-4 py-3 fw-bold shadow-sm rounded-3 cm-pos-action-btn';
+            btn.innerHTML = '✅ Đã hoàn tất in vé';
             btn.disabled = true;
 
         } catch (err) {
             console.error('Lỗi xác nhận in vé:', err);
             alert('Lỗi gửi yêu cầu đến máy chủ!');
             btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-printer-fill me-2 fs-5"></i>🖨️ Xác nhận & In Vé Nhiệt (80mm)';
+            btn.innerHTML = '<i class="bi bi-printer-fill me-2 fs-5"></i>Xác nhận & In vé';
         }
     }
 
@@ -1074,11 +1074,11 @@
             if (!data.success) {
                 alert(data.message || 'Lỗi tạo đơn vé Walk-in.');
                 btn.disabled = false;
-                btn.innerHTML = '<i class="bi bi-printer-fill me-2"></i>Thanh Toán & In Vé Ngay (80mm)';
+                btn.innerHTML = '<i class="bi bi-printer-fill me-2"></i>Thanh toán & In vé ngay';
                 return;
             }
 
-            // Mở trang In vé nhiệt 80mm
+            // Mở trang In vé
             window.open(data.printUrl, '_blank', 'width=420,height=680,scrollbars=yes');
 
             // Reset và tải lại sơ đồ ghế
@@ -1086,13 +1086,13 @@
             walkinSelectedSeats.clear();
             loadWalkInSeatMap();
             btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-printer-fill me-2"></i>Thanh Toán & In Vé Ngay (80mm)';
+            btn.innerHTML = '<i class="bi bi-printer-fill me-2"></i>Thanh toán & In vé ngay';
 
         } catch (err) {
             console.error('Lỗi tạo đơn Walk-in:', err);
             alert('Lỗi gửi yêu cầu đến máy chủ!');
             btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-printer-fill me-2"></i>Thanh Toán & In Vé Ngay (80mm)';
+            btn.innerHTML = '<i class="bi bi-printer-fill me-2"></i>Thanh toán & In vé ngay';
         }
     }
 

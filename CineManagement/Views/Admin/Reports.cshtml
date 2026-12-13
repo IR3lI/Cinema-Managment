@@ -15,7 +15,7 @@
             <i class="bi bi-graph-up-arrow text-success me-2"></i>Báo Cáo &amp; Thống Kê Doanh Thu Chuỗi Rạp
         </h4>
         <p class="text-muted small mb-0">
-            Phân tích chuyên sâu doanh thu vé phim, combo bắp nước F&amp;B, in nhiệt 80mm &amp; tỷ lệ lấp đầy theo từng cụm rạp
+            Phân tích chuyên sâu doanh thu vé phim, combo bắp nước F&amp;B, vé đã in &amp; tỷ lệ lấp đầy theo từng cụm rạp
             @if (!string.IsNullOrEmpty(Model.CinemaName))
             {
                 <span class="badge bg-warning-subtle text-dark border border-warning ms-1">
@@ -86,7 +86,7 @@
     </div>
 </div>
 
-<!-- Key Metric Indicators (KPIs: Vé, Bắp nước kèm POS Upsell, Vé in nhiệt 80mm, Tỷ lệ lấp đầy %) -->
+<!-- Key Metric Indicators (KPIs: Vé, Bắp nước kèm POS Upsell, Vé đã in, Tỷ lệ lấp đầy %) -->
 <div class="row g-3 mb-4">
     <!-- 1. Total Revenue -->
     <div class="col-12 col-sm-6 col-xl-4 col-xxl-2">
@@ -98,7 +98,7 @@
                         <i class="bi bi-cash-coin fs-5"></i>
                     </div>
                 </div>
-                <h4 class="fw-bold mb-1 text-dark">@Model.TotalRevenue.ToString("N0") đ</h4>
+                <h4 class="fw-bold mb-1 text-dark kpi-value">@Model.TotalRevenue.ToString("N0") đ</h4>
                 <div class="small text-muted">
                     Sau chiết khấu: <span class="text-danger">-@Model.TotalDiscount.ToString("N0") đ</span>
                 </div>
@@ -116,7 +116,7 @@
                         <i class="bi bi-ticket-perforated fs-5"></i>
                     </div>
                 </div>
-                <h4 class="fw-bold mb-1 text-primary">@Model.TotalTicketRevenue.ToString("N0") đ</h4>
+                <h4 class="fw-bold mb-1 text-primary kpi-value">@Model.TotalTicketRevenue.ToString("N0") đ</h4>
                 <div class="small text-muted">
                     Đã xuất: <strong class="text-dark">@Model.TotalTicketsSold</strong> vé
                     @if (Model.TotalRevenue > 0)
@@ -140,7 +140,7 @@
                         <i class="bi bi-cup-straw fs-5"></i>
                     </div>
                 </div>
-                <h4 class="fw-bold mb-1 text-dark">@Model.TotalFnBRevenue.ToString("N0") đ</h4>
+                <h4 class="fw-bold mb-1 text-dark kpi-value">@Model.TotalFnBRevenue.ToString("N0") đ</h4>
                 <div class="small text-muted">
                     Quầy POS Upsell: <strong class="text-success">@Model.PosFnBUpsellRevenue.ToString("N0") đ</strong>
                     @if (Model.TotalRevenue > 0)
@@ -154,17 +154,17 @@
         </div>
     </div>
 
-    <!-- 4. Thermal Printed Tickets 80mm -->
+    <!-- 4. Printed Tickets -->
     <div class="col-12 col-sm-6 col-xl-6 col-xxl-2">
         <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
             <div class="card-body p-3">
                 <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="text-muted small fw-semibold text-uppercase">Vé In Nhiệt 80mm</span>
+                    <span class="text-muted small fw-semibold text-uppercase">Vé đã in</span>
                     <div class="bg-success-subtle text-success p-2 rounded-2">
                         <i class="bi bi-printer-fill fs-5"></i>
                     </div>
                 </div>
-                <h4 class="fw-bold mb-1 text-success">@Model.TotalPrintedTickets <small class="fs-6 text-muted">vé</small></h4>
+                <h4 class="fw-bold mb-1 text-success kpi-value">@Model.TotalPrintedTickets <small class="fs-6 text-muted">vé</small></h4>
                 <div class="small text-muted">
                     Tỷ lệ in: <strong class="text-dark">@(Model.TotalTicketsSold > 0 ? Math.Round((decimal)Model.TotalPrintedTickets / Model.TotalTicketsSold * 100, 1) : 0)%</strong>
                 </div>
@@ -182,7 +182,7 @@
                         <i class="bi bi-pie-chart-fill fs-5"></i>
                     </div>
                 </div>
-                <h4 class="fw-bold mb-1 text-info">@Model.AverageOccupancyRate%</h4>
+                <h4 class="fw-bold mb-1 text-info kpi-value">@Model.AverageOccupancyRate%</h4>
                 <div class="progress mt-2" style="height: 6px;">
                     <div class="progress-bar bg-info progress-bar-striped progress-bar-animated" role="progressbar" style="width: @Math.Min(100, Model.AverageOccupancyRate)%"></div>
                 </div>
@@ -196,7 +196,7 @@
 {
     var champ = Model.HighestGrossingMovie;
     <div class="card border-0 shadow-sm rounded-4 mb-4 text-white overflow-hidden" 
-         style="background: linear-gradient(135deg, #064e3b 0%, #047857 50%, #059669 100%);">
+         style="background: linear-gradient(135deg, #0C0E16 0%, #881337 55%, #BE123C 100%);">
         <div class="card-body p-4 position-relative">
             <div class="row align-items-center g-4">
                 <div class="col-auto">
