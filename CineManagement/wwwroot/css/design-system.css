@@ -32,20 +32,20 @@
   --cm-danger-soft: rgba(239, 68, 68, 0.14);
 
   /* ------------------------------------------------------------------------
-     2. Customer Portal Theme (Cinematic Dark Luxury)
+     2. Customer Portal Theme (Bright Editorial Cinema)
      ------------------------------------------------------------------------ */
-  --cm-bg-canvas: #0A0B10;
-  --cm-bg-surface: #12141E;
-  --cm-bg-card: #181B28;
-  --cm-bg-card-hover: #1F2436;
-  --cm-bg-elevated: #222638;
+  --cm-bg-canvas: #F8F9FC;
+  --cm-bg-surface: #FFFFFF;
+  --cm-bg-card: #FFFFFF;
+  --cm-bg-card-hover: #F8FAFC;
+  --cm-bg-elevated: #F1F5F9;
 
-  --cm-border: rgba(255, 255, 255, 0.09);
-  --cm-border-strong: rgba(255, 255, 255, 0.18);
+  --cm-border: #E2E8F0;
+  --cm-border-strong: #CBD5E1;
 
-  --cm-text-primary: #F8FAFC;
-  --cm-text-secondary: #CBD5E1;
-  --cm-text-muted: #94A3B8;
+  --cm-text-primary: #0F172A;
+  --cm-text-secondary: #334155;
+  --cm-text-muted: #64748B;
 
   /* ------------------------------------------------------------------------
      3. Admin Control Center & Staff POS Theme (Obsidian Sidebar + Light UI)
@@ -109,15 +109,15 @@
   --cm-radius-pill: 9999px;
 
   /* ------------------------------------------------------------------------
-     8. Shadows & Glows
+     8. Shadows & Glows (Layered Soft Editorial Shadows)
      ------------------------------------------------------------------------ */
-  --cm-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --cm-shadow-md: 0 8px 24px -6px rgba(0, 0, 0, 0.45);
-  --cm-shadow-lg: 0 20px 45px -12px rgba(0, 0, 0, 0.65);
+  --cm-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --cm-shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.07), 0 10px 26px -6px rgba(15, 23, 42, 0.06);
+  --cm-shadow-lg: 0 12px 28px -6px rgba(15, 23, 42, 0.12), 0 24px 48px -12px rgba(15, 23, 42, 0.08);
   --cm-shadow-admin-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.06);
   --cm-shadow-admin-hover: 0 10px 24px -8px rgba(15, 23, 42, 0.14);
-  --cm-shadow-glow-primary: 0 0 24px rgba(225, 29, 72, 0.32);
-  --cm-shadow-glow-gold: 0 0 20px rgba(245, 158, 11, 0.28);
+  --cm-shadow-glow-primary: 0 8px 24px -4px rgba(225, 29, 72, 0.28);
+  --cm-shadow-glow-gold: 0 6px 18px -4px rgba(245, 158, 11, 0.28);
 
   /* ------------------------------------------------------------------------
      9. Motion & Transitions
@@ -161,33 +161,33 @@
 }
 
 .cm-badge-p {
-  background: rgba(16, 185, 129, 0.18);
-  color: #34D399;
-  border-color: rgba(16, 185, 129, 0.4);
+  background: #059669;
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.25);
 }
 
 .cm-badge-k {
-  background: rgba(56, 189, 248, 0.18);
-  color: #38BDF8;
-  border-color: rgba(56, 189, 248, 0.4);
+  background: #0284C7;
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.25);
 }
 
 .cm-badge-t13 {
-  background: rgba(245, 158, 11, 0.18);
-  color: #FBBF24;
-  border-color: rgba(245, 158, 11, 0.42);
+  background: #D97706;
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.25);
 }
 
 .cm-badge-t16 {
-  background: rgba(249, 115, 22, 0.2);
-  color: #FB923C;
-  border-color: rgba(249, 115, 22, 0.45);
+  background: #EA580C;
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.25);
 }
 
 .cm-badge-t18 {
-  background: rgba(225, 29, 72, 0.22);
-  color: #FB7185;
-  border-color: rgba(225, 29, 72, 0.5);
+  background: #E11D48;
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.25);
 }
 
 /* ==========================================================================
@@ -209,21 +209,21 @@
 }
 
 .cm-badge-imax {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.92), rgba(217, 119, 6, 0.95));
-  color: #0A0B10;
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.35);
+  background: linear-gradient(135deg, #F59E0B, #D97706);
+  color: #FFFFFF;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.38);
 }
 
 .cm-badge-3d {
-  background: rgba(56, 189, 248, 0.2);
+  background: rgba(15, 23, 42, 0.82);
   color: #7DD3FC;
-  border: 1px solid rgba(56, 189, 248, 0.4);
+  border: 1px solid rgba(56, 189, 248, 0.45);
 }
 
 .cm-badge-2d {
-  background: rgba(255, 255, 255, 0.1);
-  color: #E2E8F0;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(15, 23, 42, 0.78);
+  color: #F8FAFC;
+  border: 1px solid rgba(255, 255, 255, 0.22);
 }
 
 /* ==========================================================================
@@ -235,17 +235,18 @@
   flex-direction: column;
   background: var(--cm-bg-card);
   border: 1px solid var(--cm-border);
-  border-radius: var(--cm-radius-xl);
+  border-radius: 16px;
   overflow: hidden;
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+  box-shadow: var(--cm-shadow-sm);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
               border-color var(--cm-transition-base),
-              box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
+              box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cm-poster-card:hover {
   transform: translateY(-6px);
-  border-color: rgba(255, 255, 255, 0.22);
-  box-shadow: 0 22px 44px -14px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  border-color: #CBD5E1;
+  box-shadow: var(--cm-shadow-lg);
 }
 
 /* Staggered entrance for movie poster grids */
@@ -271,29 +272,27 @@
 .cm-stagger-grid > *:nth-child(7) { animation-delay: 270ms; }
 .cm-stagger-grid > *:nth-child(8) { animation-delay: 315ms; }
 
-/* Full-bleed Cinematic Spotlight Hero */
+/* Full-bleed Editorial Spotlight Hero */
 .cm-hero-spotlight {
   position: relative;
-  background: radial-gradient(ellipse 80% 60% at 65% 20%, rgba(225, 29, 72, 0.14), transparent 65%),
-              radial-gradient(ellipse 60% 50% at 25% 15%, rgba(245, 158, 11, 0.08), transparent 60%),
-              #0A0B10;
+  background: linear-gradient(135deg, #0F172A 0%, #1E1B2E 52%, #2B1321 100%);
 }
 
 /* Urgent Countdown (< 60s) */
 @keyframes cmUrgentPulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45);
-    border-color: rgba(239, 68, 68, 0.75);
+    box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.38);
+    border-color: rgba(225, 29, 72, 0.75);
   }
   50% {
-    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
-    border-color: rgba(239, 68, 68, 1);
+    box-shadow: 0 0 0 6px rgba(225, 29, 72, 0);
+    border-color: rgba(225, 29, 72, 1);
   }
 }
 
 .cm-countdown-urgent {
-  background: rgba(239, 68, 68, 0.16) !important;
-  color: #FCA5A5 !important;
+  background: #FFF1F2 !important;
+  color: #BE123C !important;
   animation: cmUrgentPulse 1.2s infinite;
 }
 
@@ -319,11 +318,11 @@
 }
 
 .cm-poster-card:hover .cm-poster-frame img {
-  transform: scale(1.05);
+  transform: scale(1.04);
 }
 
 /* ==========================================================================
-   Curved Cinema Screen (2D Seat Map)
+   Curved Cinema Screen (2D Seat Map — Bright Editorial)
    ========================================================================== */
 .cm-screen-arc {
   position: relative;
@@ -331,9 +330,9 @@
   max-width: 560px;
   height: 18px;
   margin: 0 auto 2.5rem;
-  border-top: 4px solid #F8FAFC;
+  border-top: 4px solid #0F172A;
   border-radius: 50% / 100% 100% 0 0;
-  box-shadow: 0 -10px 30px rgba(248, 250, 252, 0.25);
+  box-shadow: 0 -8px 22px rgba(15, 23, 42, 0.12);
 }
 
 .cm-screen-arc::before {
@@ -342,8 +341,8 @@
   top: 4px;
   left: 6%;
   right: 6%;
-  height: 54px;
-  background: linear-gradient(180deg, rgba(248, 250, 252, 0.13) 0%, rgba(225, 29, 72, 0.03) 55%, transparent 100%);
+  height: 48px;
+  background: linear-gradient(180deg, rgba(225, 29, 72, 0.07) 0%, rgba(15, 23, 42, 0.02) 55%, transparent 100%);
   pointer-events: none;
   border-radius: 50% 50% 0 0 / 12px 12px 0 0;
 }
@@ -360,12 +359,12 @@
 }
 
 /* ==========================================================================
-   Digital Ticket Stub (Perforated Cinema Pass)
+   Digital Ticket Stub (White Boarding-Pass Cinema Stub)
    ========================================================================== */
 .cm-ticket-stub {
   position: relative;
   background: var(--cm-bg-card);
-  border: 1px solid var(--cm-border-strong);
+  border: 1px solid var(--cm-border);
   border-radius: var(--cm-radius-xl);
   overflow: hidden;
   box-shadow: var(--cm-shadow-md);
@@ -373,7 +372,7 @@
 
 .cm-ticket-perforation {
   position: relative;
-  border-top: 2px dashed rgba(255, 255, 255, 0.16);
+  border-top: 2px dashed #CBD5E1;
 }
 
 .cm-ticket-perforation::before,
@@ -385,7 +384,7 @@
   height: 22px;
   border-radius: 50%;
   background: var(--cm-bg-canvas);
-  border: 1px solid var(--cm-border-strong);
+  border: 1px solid var(--cm-border);
 }
 
 .cm-ticket-perforation::before {
@@ -407,7 +406,8 @@
   color: #09090B !important;
   padding: 0.75rem;
   border-radius: var(--cm-radius-lg);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
 }
 
 .cm-qr-surface img,
@@ -418,7 +418,7 @@
 }
 
 /* ==========================================================================
-   Unified Customer Scrollbar
+   Unified Customer Scrollbar (Light Editorial)
    ========================================================================== */
 .cm-customer-body {
   background-color: var(--cm-bg-canvas);
@@ -437,12 +437,12 @@
 }
 
 .cm-customer-body ::-webkit-scrollbar-thumb {
-  background: #2D3248;
+  background: #CBD5E1;
   border-radius: var(--cm-radius-pill);
 }
 
 .cm-customer-body ::-webkit-scrollbar-thumb:hover {
-  background: #47506E;
+  background: #94A3B8;
 }
 
 /* ==========================================================================

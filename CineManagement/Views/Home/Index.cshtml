@@ -14,67 +14,95 @@
         "C18" => "cm-badge-age cm-badge-t18",
         _     => "cm-badge-age cm-badge-t18"
     };
-    var spotlightMovie = Model.Movies.FirstOrDefault(m => !string.IsNullOrEmpty(m.PosterUrl));
+
+    var spotlightMovie = Model.Movies.FirstOrDefault(m => m.Status == MovieStatus.NowShowing && !string.IsNullOrEmpty(m.PosterUrl))
+                         ?? Model.Movies.FirstOrDefault(m => !string.IsNullOrEmpty(m.PosterUrl));
+    var nowShowingCount = Model.Movies.Count(m => m.Status == MovieStatus.NowShowing);
 }
 
-<!-- Full-Bleed Cinematic Spotlight Hero Banner -->
-<section class="cm-hero-spotlight -mx-4 sm:-mx-6 lg:-mx-8 -mt-6 md:-mt-10 relative overflow-hidden border-b border-white/10">
-    @if (spotlightMovie != null)
-    {
-        <div class="absolute inset-0 bg-cover bg-center opacity-25 scale-105 blur-sm pointer-events-none"
-             style="background-image: url('@spotlightMovie.PosterUrl');"></div>
-    }
-    <div class="absolute right-0 top-0 bottom-0 w-full md:w-3/4 opacity-35 bg-[url('https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=1400&auto=format&fit=crop')] bg-cover bg-center pointer-events-none"></div>
-    <div class="absolute inset-0 bg-gradient-to-r from-[#0A0B10] via-[#0A0B10]/85 to-[#0A0B10]/30 pointer-events-none"></div>
-    <div class="absolute inset-0 bg-gradient-to-t from-[#0A0B10] via-transparent to-[#0A0B10]/40 pointer-events-none"></div>
+<!-- Editorial Cinema Hero Showcase (Double-Bezel Frame) -->
+<section class="rounded-[2rem] p-1.5 bg-slate-200/70 border border-slate-200 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.18)] mb-2">
+    <div class="cm-hero-spotlight relative rounded-[calc(2rem-0.375rem)] overflow-hidden">
+        @if (spotlightMovie != null)
+        {
+            <div class="absolute inset-0 bg-cover bg-center opacity-30 scale-105 blur-md pointer-events-none"
+                 style="background-image: url('@spotlightMovie.PosterUrl');"></div>
+        }
+        <div class="absolute right-0 top-0 bottom-0 w-full md:w-2/3 opacity-35 bg-[url('https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=1400&auto=format&fit=crop')] bg-cover bg-center pointer-events-none"></div>
+        <div class="absolute inset-0 bg-gradient-to-r from-[#0F172A]/95 via-[#0F172A]/82 to-[#0F172A]/45 pointer-events-none"></div>
 
-    <div class="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-10 pb-14 md:pt-14 md:pb-20">
-        <div class="max-w-2xl">
-            <div class="inline-flex items-center gap-2 px-3 py-1 mb-4 rounded-full border border-rose-500/35 bg-rose-500/12 text-rose-300 text-[11px] font-bold uppercase tracking-widest w-fit">
-                <span class="relative flex h-2 w-2">
-                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                    <span class="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
-                </span>
-                CineStar Spotlight
+        <div class="relative z-10 px-6 py-10 sm:px-10 md:py-14 lg:px-14 pb-16 md:pb-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div class="lg:col-span-8">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1 mb-4 rounded-full border border-rose-400/35 bg-rose-500/15 text-rose-200 text-[11px] font-bold uppercase tracking-[0.16em] w-fit">
+                    <span class="relative flex h-2 w-2">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+                    </span>
+                    Đang chiếu nổi bật
+                </div>
+
+                <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black tracking-[-0.03em] text-white leading-[1.12] mb-4">
+                    Trải nghiệm điện ảnh <span class="text-transparent bg-clip-text bg-gradient-to-r from-rose-400 via-amber-300 to-rose-300">chuẩn rạp chiếu.</span>
+                </h1>
+                <p class="text-slate-300 text-sm sm:text-base leading-relaxed max-w-[48ch] mb-7">
+                    Khám phá những siêu phẩm mới nhất, chọn vị trí ghế đẹp theo thời gian thực và thanh toán VietQR chỉ trong vài giây.
+                </p>
+
+                <div class="flex flex-wrap items-center gap-3.5">
+                    <a href="#movies-section"
+                       class="group inline-flex items-center gap-3 rounded-full bg-rose-600 hover:bg-rose-500 text-white pl-6 pr-2 py-2 text-sm font-bold transition-all duration-300 shadow-lg shadow-rose-600/30 active:scale-[0.98]">
+                        <span>Đặt vé ngay</span>
+                        <span class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center transition-transform duration-300 group-hover:translate-x-0.5">
+                            <i class="ph-bold ph-arrow-right text-sm"></i>
+                        </span>
+                    </a>
+                    <a asp-controller="Home" asp-action="Index" asp-route-status="ComingSoon"
+                       class="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 hover:bg-white/20 text-white px-5 py-2.5 text-sm font-semibold transition-all backdrop-blur-sm">
+                        <i class="ph ph-calendar-star text-amber-300 text-base"></i>
+                        <span>Phim sắp chiếu</span>
+                    </a>
+                </div>
             </div>
-            <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black tracking-[-0.03em] text-white leading-[1.12] mb-3.5">
-                Trải nghiệm điện ảnh <span class="text-transparent bg-clip-text bg-gradient-to-r from-rose-400 via-rose-500 to-amber-400">đỉnh cao rạp chiếu.</span>
-            </h1>
-            <p class="text-slate-300 text-sm sm:text-base leading-relaxed max-w-[46ch] mb-6">
-                Chọn suất chiếu đẹp, đặt ghế chuẩn rạp trực tuyến theo thời gian thực và thanh toán VietQR nhanh gọn.
-            </p>
-            <div class="flex flex-wrap items-center gap-3">
-                <a href="#movies-section" class="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 text-sm font-bold transition-all shadow-lg shadow-rose-600/30">
-                    <i class="ph-fill ph-ticket text-base"></i>
-                    <span>Đặt vé ngay</span>
-                </a>
-                <a asp-controller="Home" asp-action="Index" asp-route-status="ComingSoon" class="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-slate-200 px-5 py-2.5 text-sm font-semibold transition-all backdrop-blur-sm">
-                    <i class="ph ph-calendar-star text-amber-400 text-base"></i>
-                    <span>Phim sắp chiếu</span>
-                </a>
-            </div>
+
+            <!-- Spotlight Featured Poster Card (Desktop) -->
+            @if (spotlightMovie != null)
+            {
+                <div class="hidden lg:flex lg:col-span-4 justify-end">
+                    <a asp-action="MovieDetail" asp-route-id="@spotlightMovie.MovieId"
+                       class="group relative w-52 rounded-2xl overflow-hidden border border-white/20 shadow-2xl transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:scale-[1.02]">
+                        <div class="aspect-[2/3] w-full bg-slate-900">
+                            <img src="@spotlightMovie.PosterUrl" alt="@spotlightMovie.Title" class="w-full h-full object-cover" />
+                        </div>
+                        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/20 to-transparent flex flex-col justify-end p-4">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-0.5">Tiêu điểm tuần</div>
+                            <div class="text-sm font-extrabold text-white line-clamp-1">@spotlightMovie.Title</div>
+                            <div class="text-[11px] text-slate-300 cm-mono mt-0.5">@spotlightMovie.Duration phút</div>
+                        </div>
+                    </a>
+                </div>
+            }
         </div>
     </div>
 </section>
 
-<!-- Floating Glass Filter Bar bridging Hero & Movie Grid -->
-<section id="movies-section" class="-mt-7 mb-8 p-3 sm:p-3.5 rounded-2xl bg-[#12141E]/90 border border-white/15 backdrop-blur-xl shadow-2xl relative z-30 scroll-mt-20">
+<!-- Floating White Filter Bar bridging Hero & Movie Grid -->
+<section id="movies-section" class="-mt-8 mb-8 mx-1 sm:mx-3 p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200/90 shadow-[0_14px_34px_-10px_rgba(15,23,42,0.12)] relative z-30 scroll-mt-20">
     <form method="get" asp-controller="Home" asp-action="Index" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
         <div class="md:col-span-5 relative group">
-            <div class="absolute inset-y-0 left-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-rose-400 transition-colors">
+            <div class="absolute inset-y-0 left-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-rose-600 transition-colors">
                 <i class="ph ph-magnifying-glass text-lg"></i>
             </div>
             <input type="text" name="search" value="@Model.SearchTerm"
-                   class="w-full bg-[#0A0B10]/80 border border-white/15 rounded-xl pl-11 pr-4 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500 transition-all font-medium"
+                   class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-11 pr-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 transition-all font-medium"
                    placeholder="Tìm phim theo tên, đạo diễn, diễn viên..." />
         </div>
 
         <div class="md:col-span-3 relative">
-            <select name="genreId" class="w-full appearance-none bg-[#0A0B10]/80 border border-white/15 rounded-xl pl-4 pr-9 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500 transition-all font-medium cursor-pointer">
-                <option value="" class="bg-[#12141E] text-slate-100">– Tất cả thể loại –</option>
+            <select name="genreId" class="w-full appearance-none bg-slate-50 border border-slate-200 rounded-xl pl-4 pr-9 py-2.5 text-sm text-slate-800 focus:outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 transition-all font-medium cursor-pointer">
+                <option value="">– Tất cả thể loại –</option>
                 @foreach (var g in Model.Genres)
                 {
-                    <option value="@g.Value" class="bg-[#12141E] text-slate-100" selected="@(g.Value == Model.GenreId?.ToString())">@g.Text</option>
+                    <option value="@g.Value" selected="@(g.Value == Model.GenreId?.ToString())">@g.Text</option>
                 }
             </select>
             <div class="absolute inset-y-0 right-3.5 flex items-center pointer-events-none text-slate-400">
@@ -83,11 +111,11 @@
         </div>
 
         <div class="md:col-span-2 relative">
-            <select name="status" class="w-full appearance-none bg-[#0A0B10]/80 border border-white/15 rounded-xl pl-4 pr-9 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500 transition-all font-medium cursor-pointer">
-                <option value="" class="bg-[#12141E] text-slate-100">Tất cả trạng thái</option>
-                <option value="1" class="bg-[#12141E] text-slate-100" selected="@(Model.Status == MovieStatus.NowShowing)">Đang chiếu</option>
-                <option value="0" class="bg-[#12141E] text-slate-100" selected="@(Model.Status == MovieStatus.ComingSoon)">Sắp chiếu</option>
-                <option value="2" class="bg-[#12141E] text-slate-100" selected="@(Model.Status == MovieStatus.Ended)">Kết thúc</option>
+            <select name="status" class="w-full appearance-none bg-slate-50 border border-slate-200 rounded-xl pl-4 pr-9 py-2.5 text-sm text-slate-800 focus:outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 transition-all font-medium cursor-pointer">
+                <option value="">Tất cả trạng thái</option>
+                <option value="1" selected="@(Model.Status == MovieStatus.NowShowing)">Đang chiếu</option>
+                <option value="0" selected="@(Model.Status == MovieStatus.ComingSoon)">Sắp chiếu</option>
+                <option value="2" selected="@(Model.Status == MovieStatus.Ended)">Kết thúc</option>
             </select>
             <div class="absolute inset-y-0 right-3.5 flex items-center pointer-events-none text-slate-400">
                 <i class="ph-bold ph-caret-down text-xs"></i>
@@ -95,7 +123,7 @@
         </div>
 
         <div class="md:col-span-2">
-            <button type="submit" class="w-full flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl px-4 py-2.5 text-sm font-bold transition-all shadow-md shadow-rose-600/20 cursor-pointer">
+            <button type="submit" class="w-full flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl px-4 py-2.5 text-sm font-bold transition-all shadow-sm shadow-rose-600/20 cursor-pointer">
                 <i class="ph-bold ph-funnel"></i>
                 Lọc phim
             </button>
@@ -104,10 +132,10 @@
 </section>
 
 <!-- Section Header & Active Filter Summary -->
-<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-2.5">
-        <span class="w-1.5 h-6 rounded-full bg-gradient-to-b from-rose-500 to-amber-400"></span>
-        <h2 class="text-lg sm:text-xl font-extrabold text-white tracking-tight">
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+        <span class="w-1.5 h-6 rounded-full bg-gradient-to-b from-rose-600 to-amber-500"></span>
+        <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
             @switch (Model.Status)
             {
                 case MovieStatus.NowShowing: <text>Phim đang chiếu</text> break;
@@ -116,14 +144,14 @@
                 default:                     <text>Khám phá phim chiếu rạp</text> break;
             }
         </h2>
-        <span class="cm-mono inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/8 text-slate-300 border border-white/10">
+        <span class="cm-mono inline-flex items-center px-3 py-0.5 rounded-full text-xs font-bold bg-white text-slate-700 border border-slate-200 shadow-2xs">
             @Model.Movies.Count() phim
         </span>
     </div>
 
     @if (!string.IsNullOrEmpty(Model.SearchTerm) || Model.GenreId.HasValue || Model.Status.HasValue)
     {
-        <a asp-action="Index" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/10 bg-[#181B28] hover:border-rose-500/40 text-xs text-slate-300 hover:text-rose-300 transition-colors font-semibold">
+        <a asp-action="Index" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:border-rose-300 text-xs text-slate-600 hover:text-rose-600 transition-colors font-semibold shadow-2xs">
             <i class="ph ph-x"></i> Xóa bộ lọc
         </a>
     }
@@ -132,13 +160,13 @@
 <!-- Movie Poster Grid (2:3 Ratio) -->
 @if (!Model.Movies.Any())
 {
-    <div class="py-20 text-center flex flex-col items-center justify-center border border-dashed border-white/15 rounded-3xl bg-[#12141E] p-8">
-        <div class="w-16 h-16 mb-4 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-slate-400">
+    <div class="py-20 text-center flex flex-col items-center justify-center border border-dashed border-slate-300 rounded-3xl bg-white p-8 shadow-sm">
+        <div class="w-16 h-16 mb-4 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400">
             <i class="ph ph-film-strip text-3xl"></i>
         </div>
-        <h5 class="text-lg font-bold text-white mb-1">Không tìm thấy bộ phim phù hợp</h5>
-        <p class="text-sm text-slate-400 mb-5">Hãy thử tìm kiếm với từ khóa khác hoặc xóa bộ lọc hiện tại.</p>
-        <a asp-action="Index" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-colors">
+        <h5 class="text-lg font-bold text-slate-900 mb-1">Không tìm thấy bộ phim phù hợp</h5>
+        <p class="text-sm text-slate-500 mb-5">Hãy thử tìm kiếm với từ khóa khác hoặc xóa bộ lọc hiện tại.</p>
+        <a asp-action="Index" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors shadow-sm">
             <i class="ph ph-arrow-counter-clockwise"></i> Xem tất cả phim
         </a>
     </div>
@@ -158,13 +186,13 @@ else
                         }
                         else
                         {
-                            <div class="w-full h-full flex items-center justify-center text-slate-600 bg-[#12141E]">
+                            <div class="w-full h-full flex items-center justify-center text-slate-300 bg-slate-100">
                                 <i class="ph-fill ph-film-strip text-6xl"></i>
                             </div>
                         }
                     </a>
 
-                    <!-- Top-left Age & Format/Status Badges -->
+                    <!-- Top-left Format & Age Badges -->
                     <div class="absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5 z-10 pointer-events-none">
                         @if (!string.IsNullOrEmpty(movie.Format))
                         {
@@ -179,61 +207,63 @@ else
                         {
                             <span class="@AgeBadgeClass(movie.AgeRating)">@movie.AgeRating</span>
                         }
-                        @switch (movie.Status)
-                        {
-                            case MovieStatus.NowShowing:
-                                <span class="cm-badge-format bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">Đang chiếu</span>
-                                break;
-                            case MovieStatus.ComingSoon:
-                                <span class="cm-badge-format bg-amber-500/25 text-amber-300 border border-amber-400/45">Sắp chiếu</span>
-                                break;
-                            default:
-                                <span class="cm-badge-format bg-slate-800/85 text-slate-300 border border-white/15">Kết thúc</span>
-                                break;
-                        }
                     </div>
 
                     <!-- Top-right Rating Pill -->
                     @if (movie.Rating > 0)
                     {
-                        <div class="absolute top-2.5 right-2.5 z-10 pointer-events-none flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#0A0B10]/80 backdrop-blur-md border border-amber-400/35 text-amber-300 text-xs font-bold cm-mono">
-                            <i class="ph-fill ph-star text-amber-400 text-[11px]"></i>
+                        <div class="absolute top-2.5 right-2.5 z-10 pointer-events-none flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/92 backdrop-blur-md border border-amber-200 text-amber-700 text-xs font-extrabold cm-mono shadow-sm">
+                            <i class="ph-fill ph-star text-amber-500 text-[11px]"></i>
                             <span>@movie.Rating.ToString("0.0")</span>
                         </div>
                     }
 
                     <!-- Hover Quick Action Overlay -->
-                    <div class="absolute inset-0 bg-gradient-to-t from-[#0A0B10]/95 via-[#0A0B10]/35 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col justify-end p-3.5 gap-2 z-20 pointer-events-none group-hover:pointer-events-auto">
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col justify-end p-3.5 gap-2 z-20 pointer-events-none group-hover:pointer-events-auto">
                         <a asp-action="MovieDetail" asp-route-id="@movie.MovieId"
-                           class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-lg shadow-rose-600/30">
+                           class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-lg">
                             <i class="ph-fill ph-ticket text-sm"></i> Đặt vé ngay
                         </a>
                         @if (!string.IsNullOrEmpty(movie.TrailerUrl))
                         {
                             <a asp-action="MovieDetail" asp-route-id="@movie.MovieId" asp-fragment="trailer-section"
-                               class="w-full py-2 rounded-xl bg-white/12 hover:bg-white/20 text-white text-xs font-semibold border border-white/15 backdrop-blur-md transition-colors flex items-center justify-center gap-1.5">
-                                <i class="ph-fill ph-play-circle text-sm text-amber-400"></i> Xem trailer
+                               class="w-full py-2 rounded-xl bg-white/90 hover:bg-white text-slate-900 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm">
+                                <i class="ph-fill ph-play-circle text-sm text-rose-600"></i> Xem trailer
                             </a>
                         }
                     </div>
                 </div>
 
                 <!-- Card Body -->
-                <div class="p-3.5 sm:p-4 flex flex-col flex-1 justify-between gap-3">
+                <div class="p-3.5 sm:p-4 flex flex-col flex-1 justify-between gap-3 bg-white">
                     <div>
-                        <h3 class="text-sm sm:text-[0.95rem] font-bold text-white group-hover:text-rose-400 transition-colors line-clamp-1 mb-1">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            @switch (movie.Status)
+                            {
+                                case MovieStatus.NowShowing:
+                                    <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">Đang chiếu</span>
+                                    break;
+                                case MovieStatus.ComingSoon:
+                                    <span class="text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">Sắp chiếu</span>
+                                    break;
+                                default:
+                                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">Kết thúc</span>
+                                    break;
+                            }
+                        </div>
+                        <h3 class="text-sm sm:text-[0.95rem] font-extrabold text-slate-900 group-hover:text-rose-600 transition-colors line-clamp-1 mb-1">
                             <a asp-action="MovieDetail" asp-route-id="@movie.MovieId">@movie.Title</a>
                         </h3>
-                        <p class="text-xs text-slate-400 font-medium flex items-center gap-1.5 line-clamp-1">
-                            <span class="cm-mono text-slate-300">@movie.Duration</span>
+                        <p class="text-xs text-slate-500 font-medium flex items-center gap-1.5 line-clamp-1">
+                            <span class="cm-mono text-slate-700 font-semibold">@movie.Duration</span>
                             <span>phút</span>
-                            <span class="text-slate-600">•</span>
+                            <span class="text-slate-300">•</span>
                             <span class="truncate">@(movie.Genre?.Name ?? "Phim chiếu rạp")</span>
                         </p>
                     </div>
 
                     <a asp-action="MovieDetail" asp-route-id="@movie.MovieId"
-                       class="w-full py-2 rounded-xl bg-white/6 hover:bg-rose-600 border border-white/10 hover:border-rose-500 text-slate-200 hover:text-white font-bold text-xs transition-all flex items-center justify-center gap-1.5">
+                       class="w-full py-2 rounded-xl bg-slate-100 hover:bg-rose-600 border border-slate-200/80 hover:border-rose-600 text-slate-800 hover:text-white font-bold text-xs transition-all flex items-center justify-center gap-1.5">
                         <i class="ph ph-ticket text-sm"></i> Mua vé
                     </a>
                 </div>

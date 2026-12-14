@@ -7,9 +7,9 @@
         ? (long)(holdUntil.Value.ToUniversalTime() - DateTime.UnixEpoch).TotalMilliseconds : 0;
 
     string RoomTypeBadge(RoomType t) => t switch {
-        RoomType.VIP  => "bg-amber-500/20 text-amber-300 border-amber-400/40",
-        RoomType.IMAX => "bg-purple-500/20 text-purple-300 border-purple-400/40",
-        _             => "bg-white/10 text-slate-300 border-white/15"
+        RoomType.VIP  => "bg-amber-50 text-amber-800 border-amber-200",
+        RoomType.IMAX => "bg-purple-50 text-purple-800 border-purple-200",
+        _             => "bg-slate-100 text-slate-700 border-slate-200"
     };
     string RoomTypeLabel(RoomType t) => t switch {
         RoomType.VIP  => "Phòng VIP",
@@ -22,11 +22,11 @@
 
 @section Styles {
 <style>
-/* ── Cinema Obsidian Board ────────────────────────────────────── */
+/* ── Bright Editorial Cinema Board ────────────────────────────── */
 .cinema-board {
-    background: radial-gradient(ellipse at 50% 0%, #1F2436 0%, #12141E 55%, #0A0B10 100%);
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    box-shadow: 0 12px 32px -10px rgba(15, 23, 42, 0.08);
 }
 
 /* ── 2D CSS Grid Matrix (60 FPS for up to 500 seats) ─────────── */
@@ -67,7 +67,7 @@
     font-weight: 700;
     user-select: none;
     cursor: pointer;
-    transition: transform 0.14s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
     position: relative;
     outline: none;
     contain: layout style paint;
@@ -82,77 +82,76 @@
     height: 3px;
     border-radius: 0 0 3px 3px;
     background: inherit;
-    opacity: 0.5;
+    opacity: 0.65;
 }
 
-/* ── Seat States ─────────────────────────────────────────────── */
+/* ── Seat States (High Contrast on Light Canvas) ─────────────── */
 .seat-standard {
-    background: #252B3D;
-    border-color: #475569;
-    color: #E2E8F0;
+    background: #F1F5F9;
+    border-color: #CBD5E1;
+    color: #334155;
 }
 .seat-vip {
-    background: #3F2A14;
+    background: #FFFBEB;
     border-color: #F59E0B;
-    color: #FEF3C7;
+    color: #B45309;
 }
 .seat-couple {
-    background: linear-gradient(135deg, #3B1D5E 0%, #2E144D 100%);
+    background: linear-gradient(135deg, #FAF5FF 0%, #F3E8FF 100%);
     border-color: #A855F7;
-    color: #F3E8FF;
-    border-radius: 11px 11px 6px 6px;
-    box-shadow: inset 0 0 0 1px rgba(192, 132, 252, 0.25);
+    color: #7E22CE;
+    border-radius: 12px 12px 6px 6px;
 }
 
 .seat-btn.seat-available:hover {
     transform: translateY(-2px) scale(1.05);
-    border-color: #FB7185;
-    box-shadow: 0 4px 14px rgba(225, 29, 72, 0.35);
+    border-color: #E11D48;
+    box-shadow: 0 4px 12px rgba(225, 29, 72, 0.2);
     z-index: 5;
 }
 
 .seat-selected {
     background: #E11D48 !important;
-    border-color: #FDA4AF !important;
+    border-color: #BE123C !important;
     color: #FFFFFF !important;
     transform: translateY(-3px) scale(1.06);
-    box-shadow: 0 0 18px rgba(225, 29, 72, 0.65) !important;
+    box-shadow: 0 6px 16px rgba(225, 29, 72, 0.35) !important;
     z-index: 10;
 }
 
 .seat-held-me {
-    background: #065F46 !important;
-    border-color: #34D399 !important;
-    color: #D1FAE5 !important;
+    background: #ECFDF5 !important;
+    border-color: #10B981 !important;
+    color: #047857 !important;
 }
 .seat-held-other {
-    background: #423315 !important;
-    border-color: #B45309 !important;
-    color: #FCD34D !important;
+    background: #FEF3C7 !important;
+    border-color: #F59E0B !important;
+    color: #92400E !important;
     cursor: not-allowed !important;
-    opacity: 0.72;
+    opacity: 0.8;
 }
 .seat-booked {
-    background: #141722 !important;
-    border-color: #24293B !important;
-    color: #475569 !important;
+    background: #E2E8F0 !important;
+    border-color: #CBD5E1 !important;
+    color: #94A3B8 !important;
     cursor: not-allowed !important;
-    opacity: 0.5;
+    opacity: 0.72;
 }
 
 /* ── Ticket Summary Card ─────────────────────────────────────── */
 .ticket-summary-card {
-    background: #12141E;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
     border-radius: 24px;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 12px 32px -10px rgba(15, 23, 42, 0.1);
     position: sticky;
     top: 84px;
 }
 
 @@keyframes pulse-crimson {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45); }
-    50%       { box-shadow: 0 0 0 10px rgba(225, 29, 72, 0); }
+    0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.35); }
+    50%       { box-shadow: 0 0 0 8px rgba(225, 29, 72, 0); }
 }
 .btn-hold-active {
     animation: pulse-crimson 2s infinite;
@@ -162,19 +161,19 @@
 
 <!-- 3-Step Booking Progress Bar -->
 <div class="flex items-center gap-2 sm:gap-3 mb-6 md:mb-8 text-xs sm:text-sm">
-    <span class="flex items-center gap-2 text-rose-400 font-bold shrink-0">
-        <span class="w-7 h-7 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs font-black cm-mono shadow-md shadow-rose-600/30">1</span>
+    <span class="flex items-center gap-2 text-rose-600 font-bold shrink-0">
+        <span class="w-7 h-7 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs font-black cm-mono shadow-sm shadow-rose-600/25">1</span>
         <span>Chọn ghế</span>
     </span>
-    <div class="flex-1 h-px bg-white/15"></div>
-    <span class="flex items-center gap-2 text-slate-500 font-medium shrink-0">
-        <span class="w-7 h-7 rounded-full bg-[#181B28] border border-white/15 text-slate-400 flex items-center justify-center text-xs font-bold cm-mono">2</span>
+    <div class="flex-1 h-px bg-slate-200"></div>
+    <span class="flex items-center gap-2 text-slate-400 font-medium shrink-0">
+        <span class="w-7 h-7 rounded-full bg-white border border-slate-200 text-slate-500 flex items-center justify-center text-xs font-bold cm-mono">2</span>
         <span class="hidden sm:inline">Bắp nước (F&amp;B)</span>
         <span class="sm:hidden">F&amp;B</span>
     </span>
-    <div class="flex-1 h-px bg-white/15"></div>
-    <span class="flex items-center gap-2 text-slate-500 font-medium shrink-0">
-        <span class="w-7 h-7 rounded-full bg-[#181B28] border border-white/15 text-slate-400 flex items-center justify-center text-xs font-bold cm-mono">3</span>
+    <div class="flex-1 h-px bg-slate-200"></div>
+    <span class="flex items-center gap-2 text-slate-400 font-medium shrink-0">
+        <span class="w-7 h-7 rounded-full bg-white border border-slate-200 text-slate-500 flex items-center justify-center text-xs font-bold cm-mono">3</span>
         <span>Thanh toán</span>
     </span>
 </div>
@@ -186,23 +185,23 @@
         <div class="cinema-board rounded-3xl overflow-hidden">
 
             <!-- Header -->
-            <div class="px-5 sm:px-6 py-4 border-b border-white/8 bg-[#0D0F18]/75 flex items-center justify-between flex-wrap gap-3">
+            <div class="px-5 sm:px-6 py-4 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between flex-wrap gap-3">
                 <div>
-                    <div class="font-bold text-white flex items-center gap-2 text-sm sm:text-base flex-wrap">
-                        <i class="ph-fill ph-film-slate text-rose-400 text-lg"></i>
+                    <div class="font-bold text-slate-900 flex items-center gap-2 text-sm sm:text-base flex-wrap">
+                        <i class="ph-fill ph-film-slate text-rose-600 text-lg"></i>
                         <span>Phòng chiếu: @Model.Room.RoomName</span>
                         <span class="text-[11px] px-2.5 py-0.5 rounded-full border font-bold @RoomTypeBadge(Model.Room.RoomType)">@RoomTypeLabel(Model.Room.RoomType)</span>
                     </div>
-                    <div class="text-slate-400 text-xs mt-1">
-                        @Model.Showtime.Movie?.Title · <span class="cm-mono text-slate-300">@Model.Showtime.StartTime.ToVietnameseDateTimeString()</span>
+                    <div class="text-slate-500 text-xs mt-1">
+                        @Model.Showtime.Movie?.Title · <span class="cm-mono text-slate-700 font-semibold">@Model.Showtime.StartTime.ToVietnameseDateTimeString()</span>
                     </div>
                 </div>
                 @if (holdUntil.HasValue)
                 {
-                    <div id="countdownBox" class="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-amber-500/12 border border-amber-400/35 transition-colors">
-                        <i class="ph-fill ph-hourglass-medium text-amber-400 text-sm"></i>
-                        <span class="text-xs text-amber-200 font-semibold">Giữ chỗ:</span>
-                        <span id="countdown" class="cm-mono text-amber-300 font-extrabold text-sm">--:--</span>
+                    <div id="countdownBox" class="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 transition-colors">
+                        <i class="ph-fill ph-hourglass-medium text-amber-600 text-sm"></i>
+                        <span class="text-xs text-amber-800 font-semibold">Giữ chỗ:</span>
+                        <span id="countdown" class="cm-mono text-amber-900 font-extrabold text-sm">--:--</span>
                     </div>
                 }
             </div>
@@ -251,7 +250,7 @@
             </div>
 
             <!-- Legend -->
-            <div class="border-t border-white/8 px-5 py-4 bg-[#0A0B10]/60 flex flex-wrap gap-x-5 gap-y-2.5 justify-center items-center text-xs">
+            <div class="border-t border-slate-200 px-5 py-4 bg-slate-50/70 flex flex-wrap gap-x-5 gap-y-2.5 justify-center items-center text-xs">
                 @foreach (var st in Model.SeatTypes)
                 {
                     <div class="flex items-center gap-2">
@@ -259,25 +258,25 @@
                              style="background: @st.ColorCode; border-color: @st.ColorCode; color: #fff;">
                             @(st.Code == "COUPLE" ? "Đôi" : (st.Code == "VIP" ? "VIP" : "Th"))
                         </div>
-                        <span class="text-slate-300 font-medium">
+                        <span class="text-slate-700 font-medium">
                             @st.Name
                             @if (st.Surcharge > 0)
                             {
-                                <span class="cm-mono text-amber-400 font-bold">(+@st.Surcharge.ToString("N0")đ)</span>
+                                <span class="cm-mono text-amber-700 font-bold">(+@st.Surcharge.ToString("N0")đ)</span>
                             }
                         </span>
                     </div>
                 }
                 <div class="flex items-center gap-2">
-                    <div class="w-6 h-5 rounded bg-rose-600 border border-rose-300 text-white flex items-center justify-center font-bold text-[9px] shadow-sm">✓</div>
-                    <span class="text-slate-200 font-medium">Đang chọn</span>
+                    <div class="w-6 h-5 rounded bg-rose-600 border border-rose-700 text-white flex items-center justify-center font-bold text-[9px] shadow-2xs">✓</div>
+                    <span class="text-slate-800 font-semibold">Đang chọn</span>
                 </div>
                 <div class="flex items-center gap-2">
-                    <div class="w-6 h-5 rounded bg-[#423315] border border-amber-700 text-amber-300 flex items-center justify-center font-bold text-[9px]">⏳</div>
-                    <span class="text-slate-400 font-medium">Đang giữ</span>
+                    <div class="w-6 h-5 rounded bg-amber-100 border border-amber-400 text-amber-800 flex items-center justify-center font-bold text-[9px]">⏳</div>
+                    <span class="text-slate-600 font-medium">Đang giữ</span>
                 </div>
                 <div class="flex items-center gap-2">
-                    <div class="w-6 h-5 rounded bg-[#141722] border border-[#24293B] text-slate-500 flex items-center justify-center font-bold text-[9px]">✕</div>
+                    <div class="w-6 h-5 rounded bg-slate-200 border border-slate-300 text-slate-400 flex items-center justify-center font-bold text-[9px]">✕</div>
                     <span class="text-slate-500 font-medium">Đã bán</span>
                 </div>
             </div>
@@ -289,16 +288,16 @@
         <div class="ticket-summary-card overflow-hidden">
 
             <!-- Movie Poster Header -->
-            <div class="relative bg-[#0A0B10] h-36">
+            <div class="relative bg-slate-900 h-36">
                 @if (!string.IsNullOrEmpty(Model.Showtime.Movie?.PosterUrl))
                 {
                     <img src="@Model.Showtime.Movie.PosterUrl" alt="Poster"
-                         class="w-full h-full object-cover opacity-55" />
+                         class="w-full h-full object-cover opacity-75" />
                 }
-                <div class="absolute inset-0 bg-gradient-to-t from-[#12141E] via-[#12141E]/45 to-transparent"></div>
+                <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/45 to-transparent"></div>
                 <div class="absolute bottom-3 left-5 right-5">
                     <h4 class="text-white font-extrabold text-sm line-clamp-1">@Model.Showtime.Movie?.Title</h4>
-                    <div class="text-slate-300 text-xs mt-0.5 font-medium">
+                    <div class="text-slate-200 text-xs mt-0.5 font-medium">
                         @Model.Room.RoomName · @Model.Showtime.Format
                     </div>
                 </div>
@@ -306,33 +305,33 @@
 
             <!-- Order Details -->
             <div class="p-5 space-y-4">
-                <div class="text-xs text-slate-400 space-y-2 pb-3.5 border-b border-white/10">
+                <div class="text-xs text-slate-500 space-y-2 pb-3.5 border-b border-slate-100">
                     <div class="flex justify-between gap-2">
                         <span>Suất chiếu:</span>
-                        <span class="cm-mono text-white font-semibold">@Model.Showtime.StartTime.ToString("HH:mm - dd/MM/yyyy")</span>
+                        <span class="cm-mono text-slate-900 font-semibold">@Model.Showtime.StartTime.ToString("HH:mm - dd/MM/yyyy")</span>
                     </div>
                     <div class="flex justify-between gap-2">
                         <span>Giá vé cơ sở:</span>
-                        <span class="cm-mono text-slate-200 font-medium">@Model.Showtime.TicketPrice.ToString("N0") đ</span>
+                        <span class="cm-mono text-slate-700 font-medium">@Model.Showtime.TicketPrice.ToString("N0") đ</span>
                     </div>
                 </div>
 
                 <!-- Selected Seats List -->
                 <div>
-                    <div class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-2 flex justify-between items-center">
+                    <div class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 flex justify-between items-center">
                         <span>Ghế đã chọn:</span>
-                        <span id="selectedCount" class="cm-mono text-rose-400 font-extrabold text-sm">0</span>
+                        <span id="selectedCount" class="cm-mono text-rose-600 font-extrabold text-sm">0</span>
                     </div>
                     <div id="selectedSeatsBadges" class="flex flex-wrap gap-1.5 min-h-[40px] items-center">
-                        <span class="text-slate-500 text-xs italic">Vui lòng nhấp ghế trên sơ đồ...</span>
+                        <span class="text-slate-400 text-xs italic">Vui lòng nhấp ghế trên sơ đồ...</span>
                     </div>
                 </div>
 
                 <!-- Total Amount -->
-                <div class="pt-3.5 border-t border-white/10">
+                <div class="pt-3.5 border-t border-slate-100">
                     <div class="flex justify-between items-baseline">
-                        <span class="text-slate-300 text-sm font-semibold">Tổng tiền vé:</span>
-                        <span id="totalPrice" class="cm-mono text-amber-400 font-black text-xl">0 đ</span>
+                        <span class="text-slate-700 text-sm font-semibold">Tổng tiền vé:</span>
+                        <span id="totalPrice" class="cm-mono text-rose-600 font-black text-xl">0 đ</span>
                     </div>
                 </div>
 
@@ -341,14 +340,14 @@
                     <input type="hidden" name="showtimeId" value="@Model.Showtime.ShowtimeId" />
                     <div id="hiddenSeatInputs"></div>
                     <button type="submit" id="btnContinue" disabled
-                            class="w-full py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:bg-[#1F2436] disabled:text-slate-500 text-white font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-rose-600/20 disabled:shadow-none disabled:cursor-not-allowed">
+                            class="w-full py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-rose-600/20 disabled:shadow-none disabled:cursor-not-allowed">
                         <i class="ph ph-lock-key-open"></i>
                         <span id="btnContinueText">Chọn ghế để tiếp tục</span>
                     </button>
                 </form>
 
                 <a asp-action="MovieDetail" asp-controller="Home" asp-route-id="@Model.Showtime.MovieId"
-                   class="w-full py-2.5 rounded-xl border border-white/10 hover:bg-white/5 text-slate-400 hover:text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 text-center">
+                   class="w-full py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 hover:text-slate-900 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 text-center">
                     <i class="ph ph-arrow-left"></i> Quay lại chi tiết phim
                 </a>
             </div>
@@ -357,17 +356,17 @@
 </div>
 
 <!-- Fixed Mobile Bottom Summary Bar -->
-<div class="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/15 bg-[#12141E]/95 backdrop-blur-xl px-4 py-3 shadow-2xl">
+<div class="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-xl px-4 py-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)]">
     <div class="flex items-center justify-between gap-3 max-w-xl mx-auto">
         <div class="min-w-0">
-            <div class="text-[11px] text-slate-400 font-medium">
-                <span id="mobileSelectedCount" class="cm-mono text-rose-400 font-bold">0</span> ghế đã chọn
+            <div class="text-[11px] text-slate-500 font-medium">
+                <span id="mobileSelectedCount" class="cm-mono text-rose-600 font-bold">0</span> ghế đã chọn
             </div>
-            <div id="mobileTotalPrice" class="cm-mono text-lg font-black text-amber-400 leading-tight">0 đ</div>
+            <div id="mobileTotalPrice" class="cm-mono text-lg font-black text-rose-600 leading-tight">0 đ</div>
         </div>
         <button type="button" id="mobileBtnContinue" disabled
                 onclick="document.getElementById('holdSeatsForm')?.requestSubmit()"
-                class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:bg-[#1F2436] disabled:text-slate-500 text-white font-bold text-xs sm:text-sm transition-all shrink-0 cursor-pointer disabled:cursor-not-allowed">
+                class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs sm:text-sm transition-all shrink-0 cursor-pointer disabled:cursor-not-allowed">
             Tiếp tục
         </button>
     </div>
@@ -460,8 +459,8 @@
 
     function showToast(msg) {
         const toast = document.createElement('div');
-        toast.className = 'fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 px-4 py-2.5 rounded-xl bg-[#181B28] border border-amber-400/40 text-slate-100 text-xs font-semibold shadow-2xl flex items-center gap-2';
-        toast.innerHTML = `<i class="ph ph-bell-ringing text-amber-400 text-base"></i><span>${msg}</span>`;
+        toast.className = 'fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-50 px-4 py-2.5 rounded-xl bg-white border border-amber-300 text-slate-800 text-xs font-semibold shadow-xl flex items-center gap-2';
+        toast.innerHTML = `<i class="ph-fill ph-bell-ringing text-amber-500 text-base"></i><span>${msg}</span>`;
         document.body.appendChild(toast);
         setTimeout(() => {
             toast.classList.add('opacity-0', 'transition-opacity', 'duration-500');
@@ -520,7 +519,7 @@
         hiddenInputsEl.innerHTML = '';
 
         if (count === 0) {
-            badgesEl.innerHTML = '<span class="text-slate-500 text-xs italic">Vui lòng nhấp ghế trên sơ đồ...</span>';
+            badgesEl.innerHTML = '<span class="text-slate-400 text-xs italic">Vui lòng nhấp ghế trên sơ đồ...</span>';
             totalEl.textContent = '0 đ';
             if (mobileTotalEl) mobileTotalEl.textContent = '0 đ';
             btnContinue.disabled = true;
@@ -534,7 +533,7 @@
             total += s.price;
 
             const badge = document.createElement('span');
-            badge.className = 'cm-mono px-2 py-0.5 rounded-lg bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold text-xs flex items-center gap-1';
+            badge.className = 'cm-mono px-2.5 py-0.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold text-xs flex items-center gap-1';
             badge.innerHTML = `${s.code} <small class="opacity-75 font-sans">(${s.type})</small>`;
             badgesEl.appendChild(badge);
 
