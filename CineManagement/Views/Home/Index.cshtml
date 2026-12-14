@@ -14,47 +14,51 @@
         "C18" => "cm-badge-age cm-badge-t18",
         _     => "cm-badge-age cm-badge-t18"
     };
+    var spotlightMovie = Model.Movies.FirstOrDefault(m => !string.IsNullOrEmpty(m.PosterUrl));
 }
 
-<!-- Cinematic Spotlight Hero Banner -->
-<section class="relative w-full rounded-3xl overflow-hidden bg-[#12141E] border border-white/10 shadow-2xl mb-6 md:mb-8">
-    <div class="absolute inset-0 bg-gradient-to-r from-[#0A0B10] via-[#0A0B10]/88 to-[#0A0B10]/35 z-10 pointer-events-none"></div>
-    <div class="absolute inset-0 bg-gradient-to-t from-[#0A0B10] via-transparent to-transparent z-10 pointer-events-none"></div>
-    <div class="absolute right-0 top-0 bottom-0 w-full md:w-3/4 opacity-45 bg-[url('https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=1400&auto=format&fit=crop')] bg-cover bg-center"></div>
+<!-- Full-Bleed Cinematic Spotlight Hero Banner -->
+<section class="cm-hero-spotlight -mx-4 sm:-mx-6 lg:-mx-8 -mt-6 md:-mt-10 relative overflow-hidden border-b border-white/10">
+    @if (spotlightMovie != null)
+    {
+        <div class="absolute inset-0 bg-cover bg-center opacity-25 scale-105 blur-sm pointer-events-none"
+             style="background-image: url('@spotlightMovie.PosterUrl');"></div>
+    }
+    <div class="absolute right-0 top-0 bottom-0 w-full md:w-3/4 opacity-35 bg-[url('https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=1400&auto=format&fit=crop')] bg-cover bg-center pointer-events-none"></div>
+    <div class="absolute inset-0 bg-gradient-to-r from-[#0A0B10] via-[#0A0B10]/85 to-[#0A0B10]/30 pointer-events-none"></div>
+    <div class="absolute inset-0 bg-gradient-to-t from-[#0A0B10] via-transparent to-[#0A0B10]/40 pointer-events-none"></div>
 
-    <!-- Ambient Glow -->
-    <div class="absolute -left-24 -top-24 w-72 h-72 rounded-full bg-rose-600/20 blur-3xl z-10 pointer-events-none"></div>
-    <div class="absolute right-10 bottom-0 w-64 h-64 rounded-full bg-amber-500/12 blur-3xl z-10 pointer-events-none"></div>
-
-    <div class="relative z-20 px-6 py-10 sm:px-10 md:py-14 lg:px-12 flex flex-col justify-center max-w-2xl">
-        <div class="inline-flex items-center gap-2 px-3 py-1 mb-4 rounded-full border border-rose-500/35 bg-rose-500/12 text-rose-300 text-[11px] font-bold uppercase tracking-widest w-fit">
-            <span class="relative flex h-2 w-2">
-                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                <span class="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
-            </span>
-            CineStar Spotlight
-        </div>
-        <h1 class="text-3xl sm:text-4xl lg:text-[2.75rem] font-black tracking-tight text-white leading-[1.14] mb-3">
-            Trải nghiệm điện ảnh <span class="text-transparent bg-clip-text bg-gradient-to-r from-rose-400 via-rose-500 to-amber-400">đỉnh cao rạp chiếu.</span>
-        </h1>
-        <p class="text-slate-300 text-sm sm:text-base leading-relaxed max-w-[46ch] mb-6">
-            Chọn suất chiếu đẹp, đặt ghế chuẩn rạp trực tuyến theo thời gian thực và thanh toán VietQR nhanh gọn.
-        </p>
-        <div class="flex flex-wrap items-center gap-3">
-            <a href="#movies-section" class="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 text-sm font-bold transition-all shadow-lg shadow-rose-600/25">
-                <i class="ph-fill ph-ticket text-base"></i>
-                <span>Đặt vé ngay</span>
-            </a>
-            <a asp-controller="Home" asp-action="Index" asp-route-status="ComingSoon" class="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-slate-200 px-5 py-2.5 text-sm font-semibold transition-all backdrop-blur-sm">
-                <i class="ph ph-calendar-star text-amber-400 text-base"></i>
-                <span>Phim sắp chiếu</span>
-            </a>
+    <div class="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-10 pb-14 md:pt-14 md:pb-20">
+        <div class="max-w-2xl">
+            <div class="inline-flex items-center gap-2 px-3 py-1 mb-4 rounded-full border border-rose-500/35 bg-rose-500/12 text-rose-300 text-[11px] font-bold uppercase tracking-widest w-fit">
+                <span class="relative flex h-2 w-2">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2 w-2 bg-rose-500"></span>
+                </span>
+                CineStar Spotlight
+            </div>
+            <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black tracking-[-0.03em] text-white leading-[1.12] mb-3.5">
+                Trải nghiệm điện ảnh <span class="text-transparent bg-clip-text bg-gradient-to-r from-rose-400 via-rose-500 to-amber-400">đỉnh cao rạp chiếu.</span>
+            </h1>
+            <p class="text-slate-300 text-sm sm:text-base leading-relaxed max-w-[46ch] mb-6">
+                Chọn suất chiếu đẹp, đặt ghế chuẩn rạp trực tuyến theo thời gian thực và thanh toán VietQR nhanh gọn.
+            </p>
+            <div class="flex flex-wrap items-center gap-3">
+                <a href="#movies-section" class="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white px-5 py-2.5 text-sm font-bold transition-all shadow-lg shadow-rose-600/30">
+                    <i class="ph-fill ph-ticket text-base"></i>
+                    <span>Đặt vé ngay</span>
+                </a>
+                <a asp-controller="Home" asp-action="Index" asp-route-status="ComingSoon" class="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-slate-200 px-5 py-2.5 text-sm font-semibold transition-all backdrop-blur-sm">
+                    <i class="ph ph-calendar-star text-amber-400 text-base"></i>
+                    <span>Phim sắp chiếu</span>
+                </a>
+            </div>
         </div>
     </div>
 </section>
 
-<!-- Floating Dark Glass Filter Bar -->
-<section id="movies-section" class="mb-8 p-3 sm:p-3.5 rounded-2xl bg-[#12141E]/95 border border-white/10 backdrop-blur-xl shadow-xl relative z-20 scroll-mt-20">
+<!-- Floating Glass Filter Bar bridging Hero & Movie Grid -->
+<section id="movies-section" class="-mt-7 mb-8 p-3 sm:p-3.5 rounded-2xl bg-[#12141E]/90 border border-white/15 backdrop-blur-xl shadow-2xl relative z-30 scroll-mt-20">
     <form method="get" asp-controller="Home" asp-action="Index" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
         <div class="md:col-span-5 relative group">
             <div class="absolute inset-y-0 left-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-rose-400 transition-colors">
@@ -141,7 +145,7 @@
 }
 else
 {
-    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
+    <div class="cm-stagger-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6">
         @foreach (var movie in Model.Movies)
         {
             <article class="cm-poster-card group">
@@ -162,6 +166,15 @@ else
 
                     <!-- Top-left Age & Format/Status Badges -->
                     <div class="absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5 z-10 pointer-events-none">
+                        @if (!string.IsNullOrEmpty(movie.Format))
+                        {
+                            string fmtCls = movie.Format.Contains("IMAX", StringComparison.OrdinalIgnoreCase)
+                                ? "cm-badge-format cm-badge-imax"
+                                : movie.Format.Contains("3D", StringComparison.OrdinalIgnoreCase)
+                                    ? "cm-badge-format cm-badge-3d"
+                                    : "cm-badge-format cm-badge-2d";
+                            <span class="@fmtCls">@movie.Format</span>
+                        }
                         @if (!string.IsNullOrEmpty(movie.AgeRating))
                         {
                             <span class="@AgeBadgeClass(movie.AgeRating)">@movie.AgeRating</span>

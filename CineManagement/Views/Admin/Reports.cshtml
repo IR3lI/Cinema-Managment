@@ -12,7 +12,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
     <div>
         <h4 class="fw-bold mb-1 text-dark">
-            <i class="bi bi-graph-up-arrow text-success me-2"></i>Báo Cáo &amp; Thống Kê Doanh Thu Chuỗi Rạp
+            <i class="bi bi-graph-up-arrow text-secondary me-2"></i>Báo Cáo &amp; Thống Kê Doanh Thu Chuỗi Rạp
         </h4>
         <p class="text-muted small mb-0">
             Phân tích chuyên sâu doanh thu vé phim, combo bắp nước F&amp;B, vé đã in &amp; tỷ lệ lấp đầy theo từng cụm rạp
@@ -38,15 +38,15 @@
             <!-- Quick filters -->
             <div class="btn-group btn-group-sm" role="group">
                 <a asp-action="Reports" asp-route-period="all" asp-route-cinemaId="@selectedCinemaId"
-                   class="btn @(period == "all" ? "btn-success" : "btn-outline-secondary")">Tất cả</a>
+                   class="btn @(period == "all" ? "btn-primary" : "btn-outline-secondary")">Tất cả</a>
                 <a asp-action="Reports" asp-route-period="today" asp-route-cinemaId="@selectedCinemaId"
-                   class="btn @(period == "today" ? "btn-success" : "btn-outline-secondary")">Hôm nay</a>
+                   class="btn @(period == "today" ? "btn-primary" : "btn-outline-secondary")">Hôm nay</a>
                 <a asp-action="Reports" asp-route-period="7days" asp-route-cinemaId="@selectedCinemaId"
-                   class="btn @(period == "7days" ? "btn-success" : "btn-outline-secondary")">7 ngày qua</a>
+                   class="btn @(period == "7days" ? "btn-primary" : "btn-outline-secondary")">7 ngày qua</a>
                 <a asp-action="Reports" asp-route-period="30days" asp-route-cinemaId="@selectedCinemaId"
-                   class="btn @(period == "30days" ? "btn-success" : "btn-outline-secondary")">30 ngày qua</a>
+                   class="btn @(period == "30days" ? "btn-primary" : "btn-outline-secondary")">30 ngày qua</a>
                 <a asp-action="Reports" asp-route-period="thismonth" asp-route-cinemaId="@selectedCinemaId"
-                   class="btn @(period == "thismonth" ? "btn-success" : "btn-outline-secondary")">Tháng này</a>
+                   class="btn @(period == "thismonth" ? "btn-primary" : "btn-outline-secondary")">Tháng này</a>
             </div>
 
             <!-- Custom date range & Cinema selector -->
@@ -191,49 +191,48 @@
     </div>
 </div>
 
-<!-- Champion Movie Spotlight (Doanh thu phim nào cao nhất) -->
+<!-- Champion Movie Spotlight (Clean Minimalist Card) -->
 @if (Model.HighestGrossingMovie != null && Model.HighestGrossingMovie.TicketRevenue > 0)
 {
     var champ = Model.HighestGrossingMovie;
-    <div class="card border-0 shadow-sm rounded-4 mb-4 text-white overflow-hidden" 
-         style="background: linear-gradient(135deg, #0C0E16 0%, #881337 55%, #BE123C 100%);">
-        <div class="card-body p-4 position-relative">
-            <div class="row align-items-center g-4">
+    <div class="admin-card mb-4 overflow-hidden" style="border-left: 3px solid #0F172A !important;">
+        <div class="p-3 p-md-4">
+            <div class="row align-items-center g-3 g-md-4">
                 <div class="col-auto">
                     @if (!string.IsNullOrEmpty(champ.PosterUrl))
                     {
-                        <img src="@champ.PosterUrl" alt="@champ.MovieTitle" 
-                             class="rounded-3 shadow-lg border border-2 border-warning"
-                             style="width: 100px; height: 145px; object-fit: cover;" />
+                        <img src="@champ.PosterUrl" alt="@champ.MovieTitle"
+                             class="rounded-2 border"
+                             style="width: 76px; height: 110px; object-fit: cover;" />
                     }
                     else
                     {
-                        <div class="bg-dark rounded-3 d-flex align-items-center justify-content-center border border-warning"
-                             style="width: 100px; height: 145px;">
-                            <i class="bi bi-film fs-1 text-warning"></i>
+                        <div class="bg-light rounded-2 d-flex align-items-center justify-content-center border text-secondary"
+                             style="width: 76px; height: 110px;">
+                            <i class="bi bi-film fs-3"></i>
                         </div>
                     }
                 </div>
                 <div class="col">
-                    <div class="badge bg-warning text-dark px-3 py-1 mb-2 fw-bold rounded-pill text-uppercase" style="letter-spacing:1px;">
-                        👑 Phim Có Doanh Thu Cao Nhất Phòng Vé
+                    <div class="text-uppercase text-secondary fw-bold mb-1" style="font-size: 0.7rem; letter-spacing: 0.06em;">
+                        Phim có doanh thu cao nhất
                     </div>
-                    <h3 class="fw-black mb-1 text-white">@champ.MovieTitle</h3>
-                    <p class="text-white-50 mb-3 small">
-                        Thể loại: <span class="text-white fw-semibold">@champ.GenreName</span>
+                    <h3 class="h5 fw-bold mb-1 text-dark">@champ.MovieTitle</h3>
+                    <p class="text-muted mb-3 small">
+                        Thể loại: <span class="text-dark fw-medium">@champ.GenreName</span>
                     </p>
                     <div class="row g-3">
-                        <div class="col-auto pe-4 border-end border-white-50">
-                            <div class="text-white-50 small">Doanh thu phòng vé</div>
-                            <div class="fs-4 fw-black text-warning">@champ.TicketRevenue.ToString("N0") đ</div>
+                        <div class="col-auto pe-4 border-end">
+                            <div class="text-muted small">Doanh thu phòng vé</div>
+                            <div class="fs-5 fw-bold text-dark kpi-value">@champ.TicketRevenue.ToString("N0") đ</div>
                         </div>
-                        <div class="col-auto pe-4 border-end border-white-50">
-                            <div class="text-white-50 small">Số lượng vé bán ra</div>
-                            <div class="fs-4 fw-bold text-white">@champ.TicketsSold.ToString("N0") <small class="fs-6">vé</small></div>
+                        <div class="col-auto pe-4 border-end">
+                            <div class="text-muted small">Số lượng vé bán ra</div>
+                            <div class="fs-5 fw-bold text-dark kpi-value">@champ.TicketsSold.ToString("N0") <small class="fs-6 text-muted fw-normal">vé</small></div>
                         </div>
                         <div class="col-auto">
-                            <div class="text-white-50 small">Thị phần doanh thu vé</div>
-                            <div class="fs-4 fw-bold text-info">@champ.RevenueSharePercent%</div>
+                            <div class="text-muted small">Thị phần doanh thu vé</div>
+                            <div class="fs-5 fw-bold text-dark kpi-value">@champ.RevenueSharePercent%</div>
                         </div>
                     </div>
                 </div>

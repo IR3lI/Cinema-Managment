@@ -60,6 +60,7 @@
                 var seats = b.Tickets.Select(t => !string.IsNullOrEmpty(t.SeatCode) ? t.SeatCode : (t.Seat != null ? $"{t.Seat.RowLabel}{t.Seat.SeatNumber}" : $"#{t.SeatId}")).OrderBy(x => x).ToList();
 
                 <article class="cm-ticket-stub flex flex-col justify-between transition-all hover:border-white/25 hover:-translate-y-0.5">
+                    <div class="cm-pass-accent"></div>
                     <!-- Top Header -->
                     <div class="px-5 py-3.5 bg-[#0D0F18]/80 border-b border-white/10 flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2 min-w-0">

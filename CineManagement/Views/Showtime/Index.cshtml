@@ -111,7 +111,7 @@
                                 </td>
                                 <td><i class="bi bi-clock me-1 text-muted"></i>@st.StartTime.ToString("HH:mm")</td>
                                 <td>@(st.EndTime.HasValue ? st.EndTime.Value.ToString("HH:mm") : "–")</td>
-                                <td class="text-success fw-semibold">@st.TicketPrice.ToString("N0") đ</td>
+                                <td class="text-dark fw-semibold kpi-value">@st.TicketPrice.ToString("N0") đ</td>
                                 <td>
                                     @switch (st.Status)
                                     {

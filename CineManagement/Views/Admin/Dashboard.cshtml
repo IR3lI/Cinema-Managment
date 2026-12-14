@@ -17,9 +17,7 @@
     <div class="d-flex justify-content-between align-items-lg-center flex-column flex-lg-row gap-3">
         <div>
             <h1 class="h4 fw-bold mb-1 text-dark d-flex align-items-center gap-2">
-                <span class="d-inline-flex align-items-center justify-content-center rounded-3 bg-success bg-opacity-10 text-success" style="width:36px;height:36px;">
-                    <i class="bi bi-speedometer2"></i>
-                </span>
+                <i class="bi bi-speedometer2 text-secondary"></i>
                 <span>Dashboard Quản Trị Hệ Thống</span>
             </h1>
             <p class="text-muted small mb-0">Theo dõi KPI chuỗi rạp, doanh thu vé, F&amp;B quầy POS, vé đã in và tỷ lệ lấp đầy theo thời gian thực.</p>
@@ -29,7 +27,7 @@
             <label for="cinemaFilter" class="visually-hidden">Lọc theo chi nhánh rạp</label>
             <div class="input-group input-group-sm" style="min-width: 280px;">
                 <span class="input-group-text bg-light fw-semibold text-secondary border-end-0">
-                    <i class="bi bi-buildings text-success me-1"></i>Chi nhánh
+                    <i class="bi bi-buildings text-secondary me-1"></i>Chi nhánh
                 </span>
                 <select id="cinemaFilter" name="cinemaId" class="form-select fw-semibold" style="max-width: 260px;" onchange="this.form.submit()">
                     <option value="">Tất cả cụm rạp trong hệ thống</option>
@@ -116,7 +114,7 @@
             <div class="fs-4 fw-bold text-dark kpi-value mb-2">@occupancyRate%</div>
             <div class="progress rounded-pill bg-light" style="height: 8px;">
                 <div class="progress-bar rounded-pill" role="progressbar"
-                     style="width: @Math.Min(100, occupancyRate)%; background-color: #059669;"
+                     style="width: @Math.Min(100, occupancyRate)%; background-color: #0F172A;"
                      aria-valuenow="@occupancyRate" aria-valuemin="0" aria-valuemax="100"
                      aria-label="Tỷ lệ lấp đầy phòng chiếu hôm nay"></div>
             </div>
@@ -173,12 +171,12 @@
     </div>
     <div class="col-6 col-md-4 col-lg-2">
         <a asp-action="Reports" asp-route-cinemaId="@selectedCinemaId" class="text-decoration-none d-block h-100">
-            <div class="admin-kpi-card h-100 p-3 text-center" style="background: linear-gradient(135deg, #0C0E16 0%, #9F1239 100%); border-color: #BE123C;">
-                <span class="d-inline-flex align-items-center justify-content-center rounded-3 mb-2 bg-white bg-opacity-25 text-white" style="width:36px;height:36px;">
+            <div class="admin-kpi-card h-100 p-3 text-center" style="border-left: 3px solid #0F172A !important;">
+                <span class="d-inline-flex align-items-center justify-content-center rounded-3 mb-2 bg-light text-dark" style="width:36px;height:36px;">
                     <i class="bi bi-cash-stack fs-5"></i>
                 </span>
-                <div class="fs-5 fw-bold text-white kpi-value">@todayRevenue.ToString("N0")đ</div>
-                <div class="small text-white-50 fw-medium">Tổng thu hôm nay <i class="bi bi-arrow-right-short text-white"></i></div>
+                <div class="fs-5 fw-bold text-dark kpi-value">@todayRevenue.ToString("N0")đ</div>
+                <div class="small text-secondary fw-medium">Tổng thu hôm nay <i class="bi bi-arrow-right-short"></i></div>
             </div>
         </a>
     </div>
@@ -197,7 +195,7 @@
                     <small class="text-secondary d-block text-truncate">Bán vé tại quầy &amp; đổi vé online</small>
                 </div>
             </div>
-            <a asp-controller="Counter" asp-action="Index" class="btn btn-success btn-sm px-3 fw-semibold flex-shrink-0">
+            <a asp-controller="Counter" asp-action="Index" class="btn btn-primary btn-sm px-3 fw-semibold flex-shrink-0">
                 Mở POS
             </a>
         </div>
@@ -224,14 +222,14 @@
 <section class="table-container" aria-label="Danh sách phim mới thêm gần đây">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <h2 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-            <i class="bi bi-film text-success"></i>
+            <i class="bi bi-film text-secondary"></i>
             <span>Phim mới thêm gần đây</span>
         </h2>
         <div class="d-flex gap-2">
             <a asp-controller="Showtime" asp-action="Create" class="btn btn-outline-secondary btn-sm fw-semibold">
                 <i class="bi bi-calendar-plus me-1"></i>Lên lịch chiếu
             </a>
-            <a asp-controller="Movie" asp-action="Create" class="btn btn-success btn-sm fw-semibold">
+            <a asp-controller="Movie" asp-action="Create" class="btn btn-primary btn-sm fw-semibold">
                 <i class="bi bi-plus-lg me-1"></i>Thêm phim mới
             </a>
         </div>
