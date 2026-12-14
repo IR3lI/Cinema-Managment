@@ -655,7 +655,7 @@
             data.seatDetails.forEach(s => {
                 const b = document.createElement('span');
                 b.className = 'badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 fw-bold';
-                b.textContent = `${s.seatCode} (${s.seatType} - ${Number(s.price).toLocaleString('vi-VN')}đ)`;
+                b.textContent = `${s.seatCode} (${s.seatType} - ${Number(s.unitPrice ?? s.price ?? 0).toLocaleString('vi-VN')}đ)`;
                 badgesContainer.appendChild(b);
             });
         }

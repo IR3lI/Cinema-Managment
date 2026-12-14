@@ -219,15 +219,15 @@ else
                     }
 
                     <!-- Hover Quick Action Overlay -->
-                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col justify-end p-3.5 gap-2 z-20 pointer-events-none group-hover:pointer-events-auto">
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col justify-end p-3.5 gap-2 z-20 pointer-events-none">
                         <a asp-action="MovieDetail" asp-route-id="@movie.MovieId"
-                           class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-lg">
+                           class="pointer-events-auto w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-lg">
                             <i class="ph-fill ph-ticket text-sm"></i> Đặt vé ngay
                         </a>
                         @if (!string.IsNullOrEmpty(movie.TrailerUrl))
                         {
                             <a asp-action="MovieDetail" asp-route-id="@movie.MovieId" asp-fragment="trailer-section"
-                               class="w-full py-2 rounded-xl bg-white/90 hover:bg-white text-slate-900 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm">
+                               class="pointer-events-auto w-full py-2 rounded-xl bg-white/90 hover:bg-white text-slate-900 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm">
                                 <i class="ph-fill ph-play-circle text-sm text-rose-600"></i> Xem trailer
                             </a>
                         }

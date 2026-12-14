@@ -23,6 +23,16 @@
 
     <!-- Unified Design System -->
     <link rel="stylesheet" href="~/css/design-system.css" asp-append-version="true" />
+    <style>
+        input:-webkit-autofill,
+        input:-webkit-autofill:hover,
+        input:-webkit-autofill:focus {
+            -webkit-box-shadow: 0 0 0 1000px #0A0B10 inset !important;
+            -webkit-text-fill-color: #f1f5f9 !important;
+            caret-color: #f1f5f9 !important;
+            transition: background-color 5000s ease-in-out 0s;
+        }
+    </style>
 </head>
 <body class="cm-customer-body antialiased min-h-screen flex items-center justify-center p-4 selection:bg-rose-500/30 selection:text-rose-100 relative overflow-hidden">
 
@@ -37,7 +47,7 @@
                 <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 to-amber-500 text-white shadow-lg shadow-rose-600/25 group-hover:scale-105 transition-transform">
                     <i class="ph-fill ph-film-slate text-2xl"></i>
                 </div>
-                <span class="text-xl font-black tracking-tight text-white">Cine<span class="text-rose-500">Star</span> Admin</span>
+                <span class="text-xl font-black tracking-tight text-slate-900">Cine<span class="text-rose-600">Star</span> Admin</span>
             </a>
         </div>
 
